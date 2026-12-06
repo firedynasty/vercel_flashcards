@@ -192,10 +192,11 @@
         <button class="ml-2 px-2 py-0.5 rounded focus:outline-none text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700" id="ocrChinBtn" title="Extract text (Chinese) — asks canvas or image if one is loaded">中文</button>
         <button class="ml-2 px-2 py-0.5 rounded focus:outline-none text-xs font-semibold bg-slate-600 text-white hover:bg-slate-700" id="ocrModelBtn" title="Choose the OCR model">Model: Auto</button>
         <button style="display:none;" class="ml-2 px-2 py-0.5 rounded focus:outline-none text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700" id="txtNotesBtn" title="Open text notes (synced to Dropbox)">Notes</button>
-        <button class="ml-2 px-2 py-0.5 rounded focus:outline-none text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700" id="gnSignInBtn" title="Sign in with Google">G Sign In</button>
-        <button class="ml-2 px-2 py-0.5 rounded focus:outline-none text-xs font-semibold bg-indigo-500 text-white hover:bg-indigo-600 disabled:opacity-50" id="gnRecentBtn" disabled title="Pick a recent Google Doc">Recent ▾</button>
-        <span id="gnDocName" style="font-size:11px; color:#94a3b8; align-self:center; max-width:140px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"></span>
-        <button class="ml-2 px-2 py-0.5 rounded focus:outline-none text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-50" id="gnSaveBtn" title="Extract text from the canvas or loaded image and append it to the target Doc">Save</button>
+        <button class="hidden ml-2 px-2 py-0.5 rounded focus:outline-none text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700" id="gnSignInBtn" title="Sign in with Google">G Sign In</button>
+        <button class="hidden ml-2 px-2 py-0.5 rounded focus:outline-none text-xs font-semibold bg-indigo-500 text-white hover:bg-indigo-600 disabled:opacity-50" id="gnRecentBtn" disabled title="Pick a recent Google Doc">Recent ▾</button>
+        <span id="gnDocName" style="display:none; font-size:11px; color:#94a3b8; align-self:center; max-width:140px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"></span>
+        <button class="ml-2 px-2 py-0.5 rounded focus:outline-none text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-50" id="gnSaveBtn" title="OCR the canvas or loaded image, add the text to the collection, and clear it">Save</button>
+        <button class="ml-2 px-2 py-0.5 rounded focus:outline-none text-xs font-semibold bg-amber-600 text-white hover:bg-amber-700" id="colOpenBtn" title="Peek at, copy, or clear the collected text">Collected (0)</button>
         <span id="gnStatus" style="font-size:10px; color:#94a3b8; align-self:center; max-width:120px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"></span>
         <button class="ml-2 px-2 py-0.5 rounded focus:outline-none text-xs font-semibold bg-teal-500 text-white hover:bg-teal-600" id="savePngBtn" title="Save drawing as PNG to device">&#8595; PNG</button>
     </div>
@@ -206,6 +207,26 @@
          z-index) that extends below it. position:fixed here, with its screen
          coordinates set from gnRecentBtn's own rect in JS, escapes that clip. -->
     <div id="gnRecentDropdown" hidden style="position:fixed; z-index:500; background:#1e293b; border:1px solid #334155; border-radius:8px; box-shadow:0 4px 14px rgba(0,0,0,0.35); min-width:220px; max-width:320px; max-height:240px; overflow-y:auto;"></div>
+
+    <!-- Collected text: Every OCR adds an entry here (kept in this browser). -->
+    <div id="colOverlay" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.72); z-index:330; align-items:flex-start; justify-content:center; padding:16px; overflow-y:auto;">
+      <div style="background:#1e293b; border-radius:16px; width:100%; max-width:560px; padding:16px; display:flex; flex-direction:column; gap:10px;">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <span style="color:#a8d8ea; font-weight:700; font-size:1rem;">Collected text</span>
+          <button id="colCloseBtn" style="background:none; border:none; color:#94a3b8; font-size:1.25rem; cursor:pointer; padding:4px 8px;" title="Close">✕</button>
+        </div>
+        <div id="colInfo" style="font-size:12px; color:#94a3b8;"></div>
+        <textarea id="colText" style="background:#0f172a; color:#e2e8f0; border:1px solid #334155; border-radius:8px; padding:12px; font-size:14px; line-height:1.6; resize:vertical; font-family:inherit; outline:none; min-height:220px;" placeholder="Nothing collected yet. Every OCR adds its text here."></textarea>
+        <div style="font-size:11px; color:#64748b;">Entries are separated by a line containing only ---. You can edit here.</div>
+        <div style="display:flex; gap:8px;">
+          <button id="colCopyBtn" style="flex:1; padding:10px 0; font-size:14px; border:none; border-radius:8px; background:#2563eb; color:white; cursor:pointer; font-weight:600;">Copy</button>
+          <button id="colCopyClearBtn" style="flex:1; padding:10px 0; font-size:14px; border:none; border-radius:8px; background:#059669; color:white; cursor:pointer; font-weight:600;">Copy + clear</button>
+        </div>
+        <div style="display:flex; gap:8px;">
+          <button id="colClearBtn" style="flex:1; padding:10px 0; font-size:14px; border:none; border-radius:8px; background:#dc2626; color:white; cursor:pointer; font-weight:600;">Clear</button>
+        </div>
+      </div>
+    </div>
 
     <!-- OCR model picker -->
     <div id="ocrModelOverlay" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.72); z-index:320; align-items:center; justify-content:center; padding:20px;">
@@ -224,6 +245,7 @@
         <span style="color:#a8d8ea; font-weight:700; font-size:1rem;">OCR which one?</span>
         <button id="ocrSourceCanvasBtn" style="padding:12px 0; font-size:14px; border:none; border-radius:8px; background:#2563eb; color:white; cursor:pointer; font-weight:600;">📝 Canvas (my drawing)</button>
         <button id="ocrSourceImageBtn" style="padding:12px 0; font-size:14px; border:none; border-radius:8px; background:#2563eb; color:white; cursor:pointer; font-weight:600;">🖼️ Loaded image</button>
+        <button id="ocrSourceCsvBtn" style="padding:12px 0; font-size:14px; border:none; border-radius:8px; background:#0d9488; color:white; cursor:pointer; font-weight:600;">📊 Loaded image → Chinese CSV</button>
         <button id="ocrSourceCancelBtn" style="padding:10px 0; font-size:13px; border:none; border-radius:8px; background:#334155; color:#e2e8f0; cursor:pointer;">Cancel</button>
       </div>
     </div>
@@ -246,7 +268,7 @@
           <button id="ocrCopyBtn" style="flex:2; padding:10px 0; font-size:14px; border:none; border-radius:8px; background:#2563eb; color:white; cursor:pointer; font-weight:600;">Copy to clipboard</button>
           <button id="ocrClearBtn" style="flex:1; padding:10px 0; font-size:14px; border:none; border-radius:8px; background:#dc2626; color:white; cursor:pointer; font-weight:600;">Clear</button>
         </div>
-        <button id="ocrAppendNotesBtn" style="width:100%; padding:10px 0; font-size:14px; border:none; border-radius:8px; background:#059669; color:white; cursor:pointer; font-weight:600;">Append to Doc</button>
+        <button id="ocrAppendNotesBtn" style="width:100%; padding:10px 0; font-size:14px; border:none; border-radius:8px; background:#d97706; color:white; cursor:pointer; font-weight:600;">Open collection</button>
       </div>
     </div>
 
@@ -1117,9 +1139,9 @@
         ocrOverlay.addEventListener('click', (e) => { if (e.target === ocrOverlay) ocrOverlay.style.display = 'none'; });
         document.getElementById('ocrCopyBtn').addEventListener('click', () => {
             const text = document.getElementById('ocrResult').value;
-            navigator.clipboard.writeText(text).then(() => {
+            copyText(text).then((ok) => {
                 const btn = document.getElementById('ocrCopyBtn');
-                btn.textContent = 'Copied!';
+                btn.textContent = ok ? 'Copied!' : 'Copy failed';
                 setTimeout(() => { btn.textContent = 'Copy to clipboard'; }, 1800);
             });
         });
@@ -1159,7 +1181,8 @@
             }).finally(() => { btn.disabled = false; });
         }
         document.getElementById('ocrAppendNotesBtn').addEventListener('click', function() {
-            gnAppendCurrentOcrText(this);
+            ocrOverlay.style.display = 'none';
+            colOpen();
         });
         // Toolbar "Save": one click — extract text from the canvas (silently,
         // no overlay) and append it straight to the target Doc. gnSaveViaOcr
@@ -1312,21 +1335,25 @@
                 const overlay = document.getElementById('ocrSourceOverlay');
                 const canvasBtn = document.getElementById('ocrSourceCanvasBtn');
                 const imageBtn = document.getElementById('ocrSourceImageBtn');
+                const csvBtn = document.getElementById('ocrSourceCsvBtn');
                 const cancelBtn = document.getElementById('ocrSourceCancelBtn');
                 function cleanup(choice) {
                     overlay.style.display = 'none';
                     canvasBtn.removeEventListener('click', onCanvas);
                     imageBtn.removeEventListener('click', onImage);
+                    csvBtn.removeEventListener('click', onCsv);
                     cancelBtn.removeEventListener('click', onCancel);
                     overlay.removeEventListener('click', onBackdrop);
                     resolve(choice);
                 }
                 function onCanvas() { cleanup('canvas'); }
                 function onImage() { cleanup('image'); }
+                function onCsv() { cleanup('image-csv'); }
                 function onCancel() { cleanup(null); }
                 function onBackdrop(e) { if (e.target === overlay) cleanup(null); }
                 canvasBtn.addEventListener('click', onCanvas);
                 imageBtn.addEventListener('click', onImage);
+                csvBtn.addEventListener('click', onCsv);
                 cancelBtn.addEventListener('click', onCancel);
                 overlay.addEventListener('click', onBackdrop);
                 overlay.style.display = 'flex';
@@ -1352,12 +1379,14 @@
         // OCR model choice, remembered. 'auto' = Gemini → Ollama → OpenAI.
         const OCR_MODELS = [
             { id: 'auto',        label: 'Auto',                 sub: 'Gemini → Ollama → OpenAI' },
+            { id: 'gemini-25-lite', label: 'Gemini 2.5 Flash-Lite', sub: '$0.10 in / $0.40 out per 1M — cheapest, clean printed text' },
+            { id: 'gemini-31-lite', label: 'Gemini 3.1 Flash-Lite', sub: '$0.25 in / $1.50 out per 1M — better layout comprehension' },
             { id: 'gemini-lite', label: 'Gemini 3.5 Flash-Lite', sub: 'cheapest, fastest' },
             { id: 'gemini-flash',label: 'Gemini 3.8 Flash',      sub: 'better on messy handwriting' },
             { id: 'ollama',      label: 'Ollama (Mac Studio)',          sub: 'Mac Studio gemma4:26b — only via npm run ocr' },
             { id: 'openai',      label: 'OpenAI gpt-4o-mini',    sub: 'paid' },
         ];
-        const GEMINI_IDS = { 'gemini-lite': 'gemini-3.5-flash-lite', 'gemini-flash': 'gemini-3.8-flash' };
+        const GEMINI_IDS = { 'gemini-25-lite': 'gemini-2.5-flash-lite', 'gemini-31-lite': 'gemini-3.1-flash-lite', 'gemini-lite': 'gemini-3.5-flash-lite', 'gemini-flash': 'gemini-3.8-flash' };
         function ocrModelChoice() {
             const v = localStorage.getItem('ocr-model-choice');
             return OCR_MODELS.some(m => m.id === v) ? v : 'auto';
@@ -1410,14 +1439,14 @@
             });
         }
 
-        async function ocrExtractText(base64, chinese, accessCode) {
+        async function ocrExtractText(base64, chinese, accessCode, mode) {
             base64 = await ocrShrink(base64, 1400);
             const choice = ocrModelChoice();
             const provider = choice.startsWith('gemini') ? 'gemini' : choice;   // auto | gemini | ollama | openai
             const resp = await fetch('/api/ocr', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ accessCode, imageBase64: base64, chinese, provider, geminiModel: GEMINI_IDS[choice] }),
+                body: JSON.stringify({ accessCode, imageBase64: base64, chinese, mode, provider, geminiModel: GEMINI_IDS[choice] }),
             });
             const data = await resp.json().catch(() => ({}));
             if (resp.status === 401) {
@@ -1425,12 +1454,34 @@
                 throw new Error('Invalid access code — cleared, try again.');
             }
             if (!resp.ok) throw new Error(data.error || 'Request failed');
-            return data.text || '';
+            return mode === 'chinese-csv' ? csvToTsv(data.text || '') : (data.text || '');
+        }
+
+        // CSV from the model -> tab-separated, so copying the result pastes straight
+        // into Google Sheets as columns (same idea as the sheets-copy extension).
+        function csvToTsv(text) {
+            const rows = [];
+            let row = [], cell = '', quoted = false;
+            for (let i = 0; i < text.length; i++) {
+                const c = text[i];
+                if (quoted) {
+                    if (c !== '"') cell += c;
+                    else if (text[i + 1] === '"') { cell += '"'; i++; }
+                    else quoted = false;
+                } else if (c === '"') quoted = true;
+                else if (c === ',') { row.push(cell); cell = ''; }
+                else if (c === '\n') { row.push(cell); rows.push(row); row = []; cell = ''; }
+                else if (c !== '\r') cell += c;
+            }
+            if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+            return rows.map(r => r.map(v => /[\t\r\n"]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v).join('\t')).join('\n');
         }
 
         async function ocrRun(chinese) {
-            const source = await pickOcrSource();
+            let source = await pickOcrSource();
             if (!source) return;
+            const mode = source === 'image-csv' ? 'chinese-csv' : undefined;
+            if (mode) source = 'image';
             const cropped = source === 'image' ? cropRefImageForOcr() : cropCanvasForOcr();
             if (!cropped) return;
 
@@ -1451,9 +1502,14 @@
             resultEl.value = '';
 
             try {
-                const text = await ocrExtractText(cropped.base64, chinese, accessCode);
-                statusEl.textContent = '';
-                resultEl.value = text || '(no text found)';
+                const text = await ocrExtractText(cropped.base64, chinese, accessCode, mode);
+                if (text) {
+                    statusEl.textContent = colSummary(ocrCollectAndClear(text, source));
+                    resultEl.value = text;
+                } else {
+                    statusEl.textContent = '';
+                    resultEl.value = '(no text found)';
+                }
             } catch (e) {
                 statusEl.textContent = '❌ ' + e.message;
             }
@@ -1464,12 +1520,96 @@
         // access-code prompt (inside getOrPromptAccessCode, only when not
         // already cached) is the only prompt this flow ever shows besides
         // the canvas/image picker.
-        async function gnSaveViaOcr(btn) {
-            if (!gnAccessToken) { gnSetStatus('❌ Sign in with Google first'); return; }
-            if (!gnTargetDoc) { gnSetStatus('❌ Pick a Recent Google Doc first'); return; }
+        // Copies text to the clipboard. navigator.clipboard only exists on https or
+        // localhost, so over plain http (e.g. the iPad hitting the laptop server) fall
+        // back to a hidden textarea + execCommand('copy'). Resolves true/false.
+        async function copyText(text) {
+            if (window.isSecureContext && navigator.clipboard && navigator.clipboard.writeText) {
+                try { await navigator.clipboard.writeText(text); return true; }
+                catch (e) { console.warn('clipboard.writeText failed, trying fallback:', e); }
+            }
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.setAttribute('readonly', '');
+            ta.style.cssText = 'position:fixed; top:0; left:0; width:1px; height:1px; opacity:0;';
+            document.body.appendChild(ta);
+            ta.focus();
+            ta.select();
+            ta.setSelectionRange(0, text.length);   // iOS needs an explicit range
+            let ok = false;
+            try { ok = document.execCommand('copy'); } catch (e) { console.warn('execCommand copy failed:', e); }
+            document.body.removeChild(ta);
+            return ok;
+        }
 
-            const source = await pickOcrSource();
+        // ── Collection: Save can add to a local list instead of the Doc ──
+        const COL_KEY = 'imageNotes:collect';
+        const colLoad = () => { try { return JSON.parse(localStorage.getItem(COL_KEY) || '[]'); } catch (e) { return []; } };
+        const colSave = (arr) => { localStorage.setItem(COL_KEY, JSON.stringify(arr)); colRefresh(); };
+        const colJoin = (arr) => arr.join('\n\n---\n\n');
+        function colRefresh() {
+            const arr = colLoad();
+            const chars = arr.reduce((n, t) => n + t.length, 0);
+            document.getElementById('colOpenBtn').textContent = 'Collected (' + arr.length + ')';
+            document.getElementById('colInfo').textContent = arr.length + ' entries, ' + chars + ' chars';
+            return arr;
+        }
+        function colAdd(text) { const arr = colLoad(); arr.push(text); colSave(arr); return arr; }
+        const colOverlay = document.getElementById('colOverlay');
+        const colTextEl = document.getElementById('colText');
+        function colOpen() { colTextEl.value = colJoin(colRefresh()); colOverlay.style.display = 'flex'; }
+        document.getElementById('colOpenBtn').addEventListener('click', colOpen);
+        document.getElementById('colCloseBtn').addEventListener('click', () => { colOverlay.style.display = 'none'; });
+        colOverlay.addEventListener('click', (e) => { if (e.target === colOverlay) colOverlay.style.display = 'none'; });
+        // Edits in the box are saved back as entries.
+        colTextEl.addEventListener('input', () => {
+            localStorage.setItem(COL_KEY, JSON.stringify(colTextEl.value.split(/\n\s*---\s*\n/).map(t => t.trim()).filter(Boolean)));
+            colRefresh();
+        });
+        // Copied/appended text has no --- separators, just blank lines between entries.
+        const colPlain = () => colLoad().join('\n\n');
+        async function colFlash(id, label) {
+            const b = document.getElementById(id), old = b.textContent;
+            b.textContent = label; setTimeout(() => { b.textContent = old; }, 1600);
+        }
+        document.getElementById('colCopyBtn').addEventListener('click', async () => {
+            const ok = await copyText(colPlain());
+            colFlash('colCopyBtn', ok ? 'Copied ✓' : 'Copy failed — select the text and copy it');
+        });
+        document.getElementById('colCopyClearBtn').addEventListener('click', async () => {
+            const text = colPlain();
+            if (!text) return;
+            // Only clear once the copy really worked, so nothing is lost.
+            if (!(await copyText(text))) { colFlash('colCopyClearBtn', 'Copy failed — not cleared'); return; }
+            colSave([]); colTextEl.value = ''; colFlash('colCopyClearBtn', 'Copied + cleared ✓');
+        });
+        document.getElementById('colClearBtn').addEventListener('click', () => {
+            if (confirm('Clear all collected text?')) { colSave([]); colTextEl.value = ''; }
+        });
+        colRefresh();
+
+        // Every OCR ends here: store the text in the collection, THEN clear the
+        // source it came from (canvas strokes or the loaded image). Returns the
+        // new entry count. Failed/empty OCRs never reach this, so nothing is lost.
+        function ocrCollectAndClear(text, source) {
+            const arr = colAdd(text);
+            if (source === 'image') {
+                clearRefImage();
+            } else {
+                strokes = [];
+                ctx.clearRect(0, 0, cssW, cssH);
+                updateUndoBtn();
+            }
+            return arr;
+        }
+        const colSummary = (arr) => '📥 Collected ' + arr.length + ' · ' + arr.reduce((n, t) => n + t.length, 0) + ' chars';
+
+        // Toolbar "Save": pick source → crop → OCR → add to collection → clear.
+        async function gnSaveViaOcr(btn) {
+            let source = await pickOcrSource();
             if (!source) return;
+            const mode = source === 'image-csv' ? 'chinese-csv' : undefined;
+            if (mode) source = 'image';
             const cropped = source === 'image' ? cropRefImageForOcr() : cropCanvasForOcr();
             if (!cropped) return;
 
@@ -1480,25 +1620,13 @@
             btn.disabled = true;
             gnSetStatus('Extracting text…');
             try {
-                const text = await ocrExtractText(cropped.base64, false, accessCode);
+                const text = await ocrExtractText(cropped.base64, false, accessCode, mode);
                 if (!text) { gnSetStatus('No text found in the ' + (source === 'image' ? 'image' : 'drawing')); return; }
-                gnSetStatus('Appending to "' + gnTargetDoc.name + '"…');
-                await gnAppendToGoogleDoc(text);
-                // Clear whichever source was used, only on a confirmed successful append.
-                if (source === 'image') {
-                    clearRefImage();
-                } else {
-                    strokes = [];
-                    ctx.clearRect(0, 0, cssW, cssH);
-                    updateUndoBtn();
-                }
-                gnSetStatus('✅ Appended to "' + gnTargetDoc.name + '"');
-                btn.textContent = 'Appended ✓';
+                gnSetStatus(colSummary(ocrCollectAndClear(text, source)));
+                btn.textContent = 'Collected ✓';
                 setTimeout(() => { btn.textContent = restoreLabel; }, 1800);
             } catch (e) {
-                // Nothing is cleared on failure — canvas/image and access code
-                // (unless it was itself invalid) are left as-is; just click Save again.
-                gnSetStatus('❌ ' + e.message);
+                gnSetStatus('❌ ' + e.message);   // nothing cleared; just try again
             } finally {
                 btn.disabled = false;
             }

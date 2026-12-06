@@ -15,6 +15,7 @@ export default async function handler(req, res) {
   // or 'openai' use just that one. Ollama is only used when OLLAMA_URL is set
   // (the local server, ocr_server.mjs, sets it); on Vercel it is skipped.
   const { accessCode, imageBase64, chinese, geminiModel } = req.body;
+  const csvMode = req.body.mode === 'chinese-csv';   // image -> 3-column Chinese/Pinyin/English CSV
   const provider = ['gemini', 'ollama', 'openai'].includes(req.body.provider) ? req.body.provider : 'auto';
 
   if (!accessCode) {
@@ -34,10 +35,36 @@ export default async function handler(req, res) {
   const openaiKey = process.env.OPENAI_API_KEY;
   const ollamaUrl = (process.env.OLLAMA_URL || '').replace(/\/$/, '');
 
-  const prompt = chinese
+  const prompt = csvMode ? CSV_PROMPT : chinese
     ? 'This is an image of handwritten Chinese notes written with a stylus on a canvas. Transcribe all the Chinese characters exactly. If a character is ambiguous, infer the most likely character from context. Preserve line breaks. Output only the transcribed text, nothing else.'
     : 'This is an image of handwritten notes written with a stylus on a canvas. Transcribe all the text. If a transcribed word is not a real English word, correct it to the closest real word that fits the context — for example "decribe" should become "describe", "specifility" should become "specificity". Preserve line breaks. Output only the transcribed text, nothing else.';
-  const tidy = (raw) => String(raw || '').split(/\s+/).join(' ').trim();
+  const CSV_PROMPT = `Convert these Chinese sentence(s) into CSV with 3 columns: Chinese, Pinyin, English meaning
+
+Format rules:
+- First row: \`Chinese,Pinyin,English meaning\`
+- Each dialogue exchange gets a header row like \`Dialogue 1,,\` (columns B and C empty)
+- Full sentence on its own row with columns B and C empty
+- Then word-by-word breakdown rows with all 3 columns filled
+- Use accurate pinyin with tone marks
+
+Output should look like:
+\`\`\`
+Chinese,Pinyin,English meaning
+Dialogue 1,,
+你好。,,
+你好,nǐ hǎo,hello
+你好，很高兴认识你。,,
+你好,nǐ hǎo,hello
+很,hěn,very
+高兴,gāoxìng,happy / glad
+认识,rènshi,to know / to meet
+你,nǐ,you
+\`\`\`
+
+The text to convert is in the attached image. Its lines are hard-wrapped, so join them into whole sentences first. Output only the CSV, nothing else.`;
+  const tidy = csvMode
+    ? (raw) => String(raw || '').replace(/^\s*```[a-z]*\s*\n?/i, '').replace(/\n?```\s*$/, '').trim()   // keep newlines, drop code fences
+    : (raw) => String(raw || '').split(/\s+/).join(' ').trim();
 
   async function errMsg(label, response) {
     const d = await response.json().catch(() => ({}));
@@ -48,7 +75,7 @@ export default async function handler(req, res) {
   const steps = {
     async gemini() {
       if (!geminiKey) throw new Error('Gemini: GEMINI_API_KEY not configured');
-      const ALLOWED = ['gemini-3.5-flash-lite', 'gemini-3.8-flash'];
+      const ALLOWED = ['gemini-2.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3.5-flash-lite', 'gemini-3.8-flash'];
       const model = ALLOWED.includes(geminiModel) ? geminiModel : (process.env.OCR_MODEL || 'gemini-3.5-flash-lite');
       const r = await fetch(
         'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent',
@@ -92,7 +119,7 @@ export default async function handler(req, res) {
         headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + openaiKey },
         body: JSON.stringify({
           model: 'gpt-4o-mini',
-          max_tokens: 4096,
+          max_tokens: csvMode ? 8192 : 4096,
           messages: [{ role: 'user', content: [
             { type: 'image_url', image_url: { url: 'data:image/png;base64,' + imageBase64 } },
             { type: 'text', text: prompt },
