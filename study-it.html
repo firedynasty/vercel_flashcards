@@ -105,12 +105,15 @@ function splitFirstComma(line) {
   return c === -1 ? [line, ''] : [line.slice(0, c), line.slice(c + 1)];
 }
 
-// One line -> [term, definition]. Priority: first tab, else first 2+ spaces, else first comma.
+// One line -> [term, definition]. A tab wins; otherwise the earliest "Term: " or run of
+// 2+ spaces; otherwise the first comma. A colon needs a space (or line end) after it, so
+// "00:1A:2B" and "https://" are not split.
 function splitLine(line) {
   const tab = line.indexOf('\t');
   if (tab !== -1) return [line.slice(0, tab), line.slice(tab + 1)];
-  const spaces = line.match(/ {2,}/);
-  if (spaces) return [line.slice(0, spaces.index), line.slice(spaces.index + spaces[0].length)];
+  if (/^"(?:[^"]|"")*",/.test(line)) return splitFirstComma(line); // CSV with a quoted term
+  const sep = line.match(/:(?:\s+|$)| {2,}/);
+  if (sep) return [line.slice(0, sep.index), line.slice(sep.index + sep[0].length)];
   return splitFirstComma(line);
 }
 
