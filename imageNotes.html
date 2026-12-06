@@ -39,7 +39,7 @@
             gap: 5px;
             align-items: center;
             flex-wrap: nowrap;
-            justify-content: center;
+            justify-content: flex-start;   /* not center: centred overflow clips the left edge and can't be scrolled to */
             flex-shrink: 0;
             background: rgba(22, 33, 62, 0.95);
             backdrop-filter: blur(8px);
@@ -47,6 +47,9 @@
             border-radius: 12px;
             overflow-x: auto;
         }
+
+        /* auto-margin spacers centre the buttons when they fit, and collapse to 0 when they overflow */
+        .toolbar::before, .toolbar::after { content: ''; margin: auto; }
 
         .toolbar .title {
             font-size: 0.85rem;
