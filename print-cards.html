@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Print Cards</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f7f7f5; color: #1a1a1a; }
+  main { max-width: 860px; margin: 0 auto; padding: 12px 14px 60px; }
+  h1 { font-size: 20px; margin: 4px 0 10px; }
+  textarea { width: 100%; font: 13px/1.5 'SF Mono', Menlo, monospace; padding: 10px; border: 1px solid #ccc; border-radius: 8px; resize: vertical; }
+  .bar { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; padding: 10px 0; font-size: 14px; }
+  .bar label { display: inline-flex; gap: 6px; align-items: center; padding: 6px 0; }
+  button, .file { font: inherit; font-size: 14px; padding: 8px 14px; border: 1px solid #ccc; border-radius: 8px; background: white; cursor: pointer; }
+  #print { background: #1a1a1a; border-color: #1a1a1a; color: white; }
+  #print:disabled { opacity: .35; cursor: default; }
+  #file { display: none; }
+  .hint, #status { font-size: 13px; color: #777; }
+  table { width: 100%; border-collapse: collapse; background: white; font-size: 14px; }
+  td { border: 1px solid #e2e2e2; padding: 6px 10px; vertical-align: top; white-space: pre-wrap; overflow-wrap: anywhere; }
+  td:first-child { width: 36px; color: #999; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Print Cards</h1>
+  <textarea id="input" rows="8" placeholder="Paste from Google Sheets (or CSV). First column is the front, the other columns are the back:&#10;Chinese&#9;Pinyin&#9;English meaning&#10;北京&#9;Běijīng&#9;Beijing"></textarea>
+  <div class="bar">
+    <label><input type="radio" name="printMode" value="duplex" checked> Duplex</label>
+    <label><input type="radio" name="printMode" value="single"> Single pages</label>
+    <label title="Swap the two columns on the back pages, so each back lines up behind its front"><input type="checkbox" id="flip" disabled> Flip</label>
+    <label><input type="checkbox" id="printTest"> Test sheet only</label>
+    <button id="print" disabled>&#128424; Print</button>
+    <label class="file">Open CSV<input type="file" id="file" accept=".csv,.tsv,.txt"></label>
+    <button id="clear">Clear</button>
+    <span id="status"></span>
+  </div>
+  <p class="hint">8 cards per US Letter sheet. Duplex: choose Two-sided, flip on long edge. Single pages: turn two-sided off, and tick Flip to swap the back columns so they line up behind the fronts. Scale 100%, margins none. Nothing is saved in the browser.</p>
+  <table id="preview"></table>
+</main>
+<script>
+var PRINT_PER_SHEET = 8, PRINT_COLS = 2;
+
+        function escHtml(str) {
+            return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+        }
+
+        // A front that is a FEN string prints as a board diagram (white on the bottom, side to move noted).
+        var FEN_RE = /^\s*([prnbqkPRNBQK1-8]+\/){7}[prnbqkPRNBQK1-8]+(\s+[wb]\b.*)?$/;
+        function fenBoardHtml(fen) {
+            var parts = fen.trim().split(/\s+/), rows = parts[0].split('/'), board = [];
+            for (var i = 0; i < 8; i++) {
+                var cells = [];
+                rows[i].split('').forEach(function(ch) {
+                    if (/[1-8]/.test(ch)) { for (var k = 0; k < +ch; k++) cells.push(null); } else cells.push(ch);
+                });
+                if (cells.length !== 8) return null;
+                board.push(cells);
+            }
+            var G = { K: ['\u2654', '\u265A'], Q: ['\u2655', '\u265B'], R: ['\u2656', '\u265C'], B: ['\u2657', '\u265D'], N: ['\u2658', '\u265E'], P: ['\u2659', '\u265F'] };
+            var S = 40, svg = '<svg class="fenboard" viewBox="0 0 320 320" xmlns="http://www.w3.org/2000/svg">', pcs = '';
+            for (var r = 0; r < 8; r++) for (var f = 0; f < 8; f++) {
+                svg += '<rect x="' + f * S + '" y="' + r * S + '" width="' + S + '" height="' + S + '" fill="' + ((r + f) % 2 ? '#c8c8c8' : '#fff') + '"/>';
+                var pc = board[r][f];
+                if (!pc) continue;
+                var up = pc.toUpperCase(), a = 'x="' + (f * S + S / 2) + '" y="' + (r * S + S / 2 + 1) + '" font-size="34" text-anchor="middle" dominant-baseline="central"';
+                if (pc === up) {
+                    pcs += '<text ' + a + ' fill="#fff" stroke="#fff" stroke-width="5" stroke-linejoin="round">' + G[up][1] + '\uFE0E</text><text ' + a + ' fill="#000">' + G[up][0] + '\uFE0E</text>';
+                } else {
+                    pcs += '<text ' + a + ' fill="#000" stroke="#fff" stroke-width="2.6" stroke-linejoin="round" paint-order="stroke">' + G[up][1] + '\uFE0E</text>';
+                }
+            }
+            svg += pcs + '<rect width="320" height="320" fill="none" stroke="#000" stroke-width="2"/></svg>';
+            return svg + '<div class="fenside">' + (parts[1] === 'b' ? 'Black' : 'White') + ' to move</div>';
+        }
+
+        // Links on the back print as a QR code pointing straight at the URL (like QR Bridge's URL / Link mode).
+        function qrDataUrl(url) {
+            if (typeof QRCode === 'undefined') return '';
+            var box = document.createElement('div');
+            new QRCode(box, { text: url, width: 220, height: 220, colorDark: '#000000', colorLight: '#ffffff', correctLevel: QRCode.CorrectLevel.M });
+            var c = box.querySelector('canvas');
+            return c ? c.toDataURL('image/png') : '';
+        }
+
+        function printCardHtml(card, side) {
+            if (!card) return '<div class="card empty"></div>';
+            if (side === 'front' && FEN_RE.test(card.front)) {
+                var bd = fenBoardHtml(card.front);
+                if (bd) return '<div class="card fen"><span class="num">#' + card.n + '</span>' + bd + '</div>';
+            }
+            var text = side === 'front' ? card.front : card.back;
+            if (side === 'back') {
+                var urls = [], rest = [];
+                text.split('\n').forEach(function(l) { (/^https?:\/\/\S+$/i.test(l.trim()) ? urls : rest).push(l.trim()); });
+                if (urls.length) {
+                    var note = rest.join(' ');
+                    return '<div class="card qr"><span class="num">#' + card.n + '</span>'
+                        + (note ? '<div class="qrnote">' + escHtml(note) + '</div>' : '')
+                        + urls.map(function(u) {
+                            var img = qrDataUrl(u);
+                            return img ? '<img class="qrimg" src="' + img + '"><div class="qrurl">' + escHtml(u.length > 48 ? u.slice(0, 47) + '\u2026' : u) + '</div>'
+                                : '<div class="t back sm">' + escHtml(u) + '</div>';
+                        }).join('')
+                        + '<span class="tick">&#9744;</span></div>';
+                }
+            }
+            var len = text.length;
+            var size = side === 'front' ? (len > 45 ? 'sm' : 'lg') : (len > 150 ? 'xs' : len > 90 ? 'sm' : 'md');
+            return '<div class="card"><span class="num">#' + card.n + '</span>'
+                + '<div class="t ' + side + ' ' + size + '">' + escHtml(text).replace(/\n/g, '<br>') + '</div>'
+                + (side === 'back' ? '<span class="tick">&#9744;</span>' : '') + '</div>';
+        }
+
+        function buildPrintHtml(cards, duplex) {
+            var sheets = '';
+            for (var i = 0; i < cards.length; i += PRINT_PER_SHEET) {
+                var chunk = cards.slice(i, i + PRINT_PER_SHEET);
+                while (chunk.length < PRINT_PER_SHEET) chunk.push(null);
+                var front = '', back = '';
+                for (var r = 0; r < PRINT_PER_SHEET; r += PRINT_COLS) {
+                    var row = chunk.slice(r, r + PRINT_COLS);
+                    front += row.map(function(c) { return printCardHtml(c, 'front'); }).join('');
+                    back += (duplex ? row.slice().reverse() : row).map(function(c) { return printCardHtml(c, 'back'); }).join('');
+                }
+                sheets += '<div class="sheet">' + front + '</div><div class="sheet">' + back + '</div>';
+            }
+            return '<!doctype html><html><head><meta charset="utf-8"><title>Flashcards</title><style>'
+                + '@page{size:letter portrait;margin:0}'
+                + 'html,body{margin:0;background:#fff;color:#000;font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif}'
+                + '.sheet{width:8.5in;height:10.98in;box-sizing:border-box;padding:0.25in;display:grid;'
+                + 'grid-template-columns:repeat(2,4in);grid-template-rows:repeat(4,2.62in);break-after:page;page-break-after:always;overflow:hidden}'
+                + '.sheet:last-child{break-after:auto;page-break-after:auto}'
+                + '.card{box-sizing:border-box;border:1px dashed #b5b5b5;padding:0.2in 0.22in;position:relative;display:flex;align-items:center;justify-content:center;text-align:center;overflow:hidden}'
+                + '.card.empty{border:none}'
+                + '.card.fen{flex-direction:column;padding:0.1in;gap:0.03in}'
+                + '.fenboard{height:2.2in;width:2.2in}.fenside{font-size:9pt;color:#555}'
+                + '.card.qr{flex-direction:column;padding:0.1in;gap:0.03in}'
+                + '.qrimg{height:1.7in;width:1.7in}.qrurl{font-size:7pt;color:#555;max-width:100%;overflow:hidden}'
+                + '.qrnote{font-size:10pt;text-align:center}'
+                + '.num{position:absolute;top:0.07in;left:0.1in;font-size:9pt;color:#888}'
+                + '.tick{position:absolute;bottom:0.05in;right:0.1in;font-size:15pt;color:#888}'
+                + '.t{line-height:1.3;overflow-wrap:anywhere}'
+                + '.front.lg{font-size:24pt;font-weight:700}.front.sm{font-size:16pt;font-weight:700}'
+                + '.back.md{font-size:15pt}.back.sm{font-size:13pt}.back.xs{font-size:11pt}'
+                + '</style></head><body>' + sheets + '</body></html>';
+        }
+
+
+// Tab-separated (Google Sheets) or CSV, with quoted cells that may hold newlines
+function parseRows(text) {
+  const sep = text.includes('\t') ? '\t' : ',';
+  const rows = [];
+  let row = [], cell = '', quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (quoted) {
+      if (c !== '"') cell += c;
+      else if (text[i + 1] === '"') { cell += '"'; i++; }
+      else quoted = false;
+    } else if (c === '"' && cell === '') quoted = true;
+    else if (c === sep) { row.push(cell); cell = ''; }
+    else if (c === '\n') { row.push(cell); rows.push(row); row = []; cell = ''; }
+    else if (c !== '\r') cell += c;
+  }
+  row.push(cell); rows.push(row);
+  return rows.map(r => r.map(v => v.trim())).filter(r => r.some(Boolean));
+}
+
+const HEADER_WORDS = ['name','term','word','vocab','vocabulary','front','back','question','answer',
+  'definition','meaning','english meaning','english','chinese','pinyin','spanish','korean','hebrew','translation','note','notes'];
+
+// {cards: [{n, front, back}], skipped}
+function toCards(text) {
+  let rows = parseRows(text.replace(/^\uFEFF/, ''));
+  // The loader's own sheets start with a mark ("x") column; drop it
+  if (rows.length && /^(x|mark|known|)$/i.test(rows[0][0]) && rows.slice(1).every(r => /^(x|\u2713|\u2714|)$/i.test(r[0] || ''))) {
+    rows = rows.map(r => r.slice(1));
+  }
+  if (rows.length && rows[0].filter(v => HEADER_WORDS.includes(v.toLowerCase())).length >= 2) rows = rows.slice(1);
+  const cards = [];
+  let skipped = 0;
+  for (const r of rows) {
+    const front = r[0], back = r.slice(1).filter(Boolean).join('\n');
+    if (front && back) cards.push({ n: cards.length + 1, front, back });
+    else skipped++;
+  }
+  return { cards, skipped };
+}
+
+const $ = id => document.getElementById(id);
+let cards = [];
+
+function render() {
+  const result = toCards($('input').value);
+  cards = result.cards;
+  $('preview').textContent = '';
+  for (const c of cards) {
+    const tr = $('preview').insertRow();
+    for (const v of [c.n, c.front, c.back]) tr.insertCell().textContent = v;
+  }
+  $('print').disabled = !cards.length;
+  const sheets = Math.ceil(cards.length / PRINT_PER_SHEET);
+  $('status').textContent = !$('input').value.trim() ? '' :
+    cards.length + ' card(s), ' + sheets + ' sheet(s)' + (result.skipped ? ', ' + result.skipped + ' row(s) with nothing for the back skipped' : '');
+}
+
+function printCards() {
+  const list = $('printTest').checked ? cards.slice(0, PRINT_PER_SHEET) : cards;
+  if (!list.length) return;
+  const duplex = document.querySelector('input[name="printMode"]:checked').value === 'duplex';
+  const f = document.createElement('iframe');
+  f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
+  f.onload = () => {
+    f.contentWindow.focus();
+    f.contentWindow.print();
+    setTimeout(() => f.remove(), 60000);
+  };
+  // Duplex always mirrors the backs; Flip does the same for one-sided printing
+  f.srcdoc = buildPrintHtml(list, duplex || $('flip').checked);
+  document.body.appendChild(f);
+}
+
+$('input').addEventListener('input', render);
+// Flip only matters for single pages
+for (const radio of document.querySelectorAll('input[name="printMode"]')) {
+  radio.addEventListener('change', () => {
+    $('flip').disabled = document.querySelector('input[name="printMode"]:checked').value === 'duplex';
+  });
+}
+$('print').addEventListener('click', printCards);
+$('clear').addEventListener('click', () => { $('input').value = ''; render(); });
+$('file').addEventListener('change', async e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  $('input').value = await file.text();
+  e.target.value = '';
+  render();
+});
+$('flip').disabled = document.querySelector('input[name="printMode"]:checked').value === 'duplex';
+render();
+</script>
+</body>
+</html>
