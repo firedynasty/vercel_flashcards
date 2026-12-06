@@ -63,6 +63,8 @@
     { "source": "/topic_teacher", "destination": "/topic_teacher.html" },
     { "source": "/read-aloud.html", "destination": "/read-aloud.html" },
     { "source": "/read-aloud", "destination": "/read-aloud.html" },
+    { "source": "/study-chinese.html", "destination": "/study-chinese.html" },
+    { "source": "/study-chinese", "destination": "/study-chinese.html" },
     { "source": "/(.*)", "destination": "/flashcards.html" }
   ]
 }
