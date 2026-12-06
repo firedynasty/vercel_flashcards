@@ -65,6 +65,8 @@
     { "source": "/read-aloud", "destination": "/read-aloud.html" },
     { "source": "/study-chinese.html", "destination": "/study-chinese.html" },
     { "source": "/study-chinese", "destination": "/study-chinese.html" },
+    { "source": "/study-it.html", "destination": "/study-it.html" },
+    { "source": "/study-it", "destination": "/study-it.html" },
     { "source": "/print-cards.html", "destination": "/print-cards.html" },
     { "source": "/print-cards", "destination": "/print-cards.html" },
     { "source": "/(.*)", "destination": "/flashcards.html" }
