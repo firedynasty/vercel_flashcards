@@ -61,6 +61,8 @@
     { "source": "/economic_teacher", "destination": "/economic_teacher.html" },
     { "source": "/topic_teacher.html", "destination": "/topic_teacher.html" },
     { "source": "/topic_teacher", "destination": "/topic_teacher.html" },
+    { "source": "/read-aloud.html", "destination": "/read-aloud.html" },
+    { "source": "/read-aloud", "destination": "/read-aloud.html" },
     { "source": "/(.*)", "destination": "/flashcards.html" }
   ]
 }

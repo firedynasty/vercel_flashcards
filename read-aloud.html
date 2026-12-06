@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Read Aloud</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f7f7f5; color: #1a1a1a; }
+  main { max-width: 860px; margin: 0 auto; padding: 12px 14px 60px; }
+  .bar { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 0; background: #f7f7f5; }
+  button, select { font: inherit; font-size: 14px; padding: 8px 14px; border: 1px solid #ccc; border-radius: 8px; background: white; cursor: pointer; }
+  button.active { background: #1a1a1a; border-color: #1a1a1a; color: white; }
+  #status { font-size: 13px; color: #b45309; }
+  textarea { width: 100%; font: 13px/1.5 'SF Mono', Menlo, monospace; padding: 10px; border: 1px solid #ccc; border-radius: 8px; resize: vertical; }
+  h2 { font-size: 15px; color: #777; margin: 24px 0 8px; }
+  .say { cursor: pointer; background: white; border: 1px solid #ddd; border-radius: 10px; user-select: none; }
+  .say.speaking { background: #fef3c7; border-color: #d97706; }
+  /* The margin is dead space: only the sentence's own text triggers reading. */
+  .sentence { font-size: 24px; line-height: 1.9; margin: 64px 0 20px; }
+  .sentence .say { background: none; border: none; border-radius: 4px; }
+  .sentence .say:hover { background: #eee; }
+  .sentence .say.speaking { background: #fef3c7; }
+  .words { display: flex; flex-wrap: wrap; gap: 6px; }
+  .word { padding: 6px 12px; text-align: center; max-width: 100%; }
+  .word b { display: block; font-size: 22px; font-weight: 500; }
+  .word span { display: block; font-size: 12px; color: #666; }
+  body.hide-notes .word span { display: none; }
+</style>
+</head>
+<body>
+<main>
+  <div class="bar">
+    <button id="mandarin">Mandarin</button>
+    <button id="cantonese">Cantonese</button>
+    <select id="voice" title="Voice"></select>
+    <select id="rate" title="Speed">
+      <option value="0.6">Slow</option>
+      <option value="0.85" selected>Normal</option>
+      <option value="1.1">Fast</option>
+    </select>
+    <button id="notes">Hide pinyin/English</button>
+    <button id="edit">Paste new</button>
+    <span id="status"></span>
+  </div>
+  <textarea id="input" rows="10" placeholder="Paste here:&#10;Chinese,Pinyin,English&#10;他說了一句話。,,&#10;他,tā,he"></textarea>
+  <div id="output"></div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const store = {
+  get(k) { try { return localStorage.getItem('readAloud_' + k); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem('readAloud_' + k, v); } catch (e) {} }
+};
+let dialect = store.get('dialect') === 'cantonese' ? 'cantonese' : 'mandarin';
+let hoverTimer = null;
+
+// One line -> [chinese, pinyin, english]. Accepts CSV or tab-separated (Google Sheets).
+function splitLine(line) {
+  if (line.includes('\t')) return line.split('\t');
+  // A full sentence ends in ",," — keep any commas inside it.
+  if (line.endsWith(',,')) return [line.slice(0, -2), '', ''];
+  const cells = line.split(',');
+  return [cells[0], cells[1] || '', cells.slice(2).join(',')];
+}
+
+function parse(text) {
+  const clean = s => (s || '').trim().replace(/^"([\s\S]*)"$/, '$1').replace(/""/g, '"');
+  return text.split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(line => {
+    const [chinese, pinyin, english] = splitLine(line).map(clean);
+    if (!chinese || /^chinese$/i.test(chinese)) return null;
+    if (pinyin || english) return { type: 'word', chinese, pinyin, english };
+    // No Chinese characters (e.g. "Dialogue 1") -> heading
+    return { type: /\p{Script=Han}/u.test(chinese) ? 'sentence' : 'heading', chinese };
+  }).filter(Boolean);
+}
+
+function el(tag, cls, text) {
+  const node = document.createElement(tag);
+  if (cls) node.className = cls;
+  if (text) node.textContent = text;
+  return node;
+}
+
+function speakable(node, text) {
+  node.classList.add('say');
+  // Mouse: speak on hover (short delay so sweeping across cards stays quiet).
+  node.addEventListener('pointerenter', e => {
+    if (e.pointerType === 'mouse') hoverTimer = setTimeout(() => speak(text, node), 250);
+  });
+  node.addEventListener('pointerleave', () => clearTimeout(hoverTimer));
+  // Touch screens, or to replay.
+  node.addEventListener('click', () => { clearTimeout(hoverTimer); speak(text, node); });
+  return node;
+}
+
+function render() {
+  const out = $('output');
+  out.textContent = '';
+  let words = null;
+  for (const item of parse($('input').value)) {
+    if (item.type === 'word') {
+      if (!words) words = out.appendChild(el('div', 'words'));
+      const card = words.appendChild(speakable(el('div', 'word'), item.chinese));
+      card.append(el('b', '', item.chinese), el('span', '', item.pinyin), el('span', '', item.english));
+      continue;
+    }
+    words = null;
+    if (item.type === 'heading') out.appendChild(el('h2', '', item.chinese));
+    else out.appendChild(el('div', 'sentence')).appendChild(speakable(el('span', '', item.chinese), item.chinese));
+  }
+  $('input').hidden = out.childElementCount > 0;
+}
+
+// Voices for the current dialect, best sounding first.
+function voiceList() {
+  const wanted = dialect === 'cantonese' ? /^(yue|zh-hk)/ : /^(zh-cn|zh-tw|cmn)/;
+  // Google (Chrome) and downloaded/natural voices beat the system defaults;
+  // the macOS novelty voices (Eddy, Flo, Grandma...) are the most robotic.
+  const score = v =>
+    (/google/i.test(v.name) ? 8 : /premium|enhanced|natural|siri/i.test(v.name) ? 6 : 0) -
+    (/eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley/i.test(v.name) ? 4 : 0) +
+    (/cn|hk/i.test(v.lang) ? 1 : 0);
+  return speechSynthesis.getVoices()
+    .filter(v => wanted.test(v.lang.toLowerCase().replace(/_/g, '-')))
+    .sort((a, b) => score(b) - score(a));
+}
+
+function findVoice() {
+  const list = voiceList();
+  return list.find(v => v.name === $('voice').value) || list[0];
+}
+
+function fillVoices() {
+  const list = voiceList();
+  const saved = store.get('voice_' + dialect);
+  $('voice').replaceChildren(...list.map(v => new Option(v.name, v.name)));
+  if (list.some(v => v.name === saved)) $('voice').value = saved;
+  $('voice').hidden = !list.length;
+}
+
+let queue = []; // holds the utterances so Chrome does not drop their events
+
+function speak(text, node) {
+  speechSynthesis.cancel();
+  document.querySelectorAll('.speaking').forEach(n => n.classList.remove('speaking'));
+  const voice = findVoice();
+  // Clause by clause: Chrome's Google voices can stop partway through long text.
+  const parts = text.match(/[^，。！？；,!?;]+[，。！？；,!?;」』”]*/g) || [text];
+  queue = parts.map((part, i) => {
+    const u = new SpeechSynthesisUtterance(part);
+    if (voice) u.voice = voice;
+    u.lang = voice ? voice.lang : (dialect === 'cantonese' ? 'zh-HK' : 'zh-CN');
+    u.rate = parseFloat($('rate').value);
+    u.onstart = () => { node.classList.add('speaking'); $('status').textContent = ''; };
+    if (i === parts.length - 1) u.onend = () => node.classList.remove('speaking');
+    u.onerror = e => {
+      node.classList.remove('speaking');
+      if (e.error === 'not-allowed') $('status').textContent = 'Click once anywhere to enable sound.';
+    };
+    return u;
+  });
+  if (!voice && speechSynthesis.getVoices().length) {
+    $('status').textContent = 'No ' + dialect + ' voice found on this device.';
+  }
+  queue.forEach(u => speechSynthesis.speak(u));
+}
+
+function setDialect(d) {
+  dialect = d;
+  store.set('dialect', d);
+  speechSynthesis.cancel();
+  $('status').textContent = '';
+  $('mandarin').classList.toggle('active', d === 'mandarin');
+  $('cantonese').classList.toggle('active', d === 'cantonese');
+  fillVoices();
+}
+
+$('mandarin').onclick = () => setDialect('mandarin');
+$('cantonese').onclick = () => setDialect('cantonese');
+$('notes').onclick = () => {
+  const hidden = document.body.classList.toggle('hide-notes');
+  $('notes').textContent = (hidden ? 'Show' : 'Hide') + ' pinyin/English';
+};
+$('edit').onclick = () => {
+  speechSynthesis.cancel();
+  $('input').value = '';
+  $('output').textContent = '';
+  $('input').hidden = false;
+  $('input').focus();
+};
+// Pasting shows the cards straight away; typing by hand renders on leaving the box.
+$('input').addEventListener('paste', () => setTimeout(() => { store.set('text', $('input').value); render(); }, 0));
+$('input').addEventListener('change', () => { store.set('text', $('input').value); render(); });
+
+$('voice').onchange = () => store.set('voice_' + dialect, $('voice').value);
+speechSynthesis.onvoiceschanged = fillVoices; // Chrome loads voices late
+setDialect(dialect);
+$('input').value = store.get('text') || '';
+render();
+</script>
+</body>
+</html>
