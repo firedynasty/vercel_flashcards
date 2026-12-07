@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Study</title>
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:960px;padding:16px 14px 40px;background:#16181d;color:#e8e8e8;font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{margin-bottom:14px}
+h1{margin:0 0 10px;font-size:1.6rem}
+#q{width:100%;padding:12px 14px;font-size:16px;background:#23262d;color:#e8e8e8;border:1px solid #343945;border-radius:10px;outline:none}
+#q:focus{border-color:#6aa9ff}
+h2{font-size:.9rem;text-transform:uppercase;letter-spacing:.06em;color:#9aa0aa;margin:18px 0 8px}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.pill{display:flex;flex-direction:column;justify-content:center;min-height:44px;min-width:150px;flex:0 1 auto;padding:8px 12px;background:#23262d;border-left:3px solid var(--accent,#4a4f5a);border-radius:10px;text-decoration:none;color:#e8e8e8}
+.pill .n{font-weight:600;font-size:.95rem}
+.pill .d{font-size:.75rem;color:#9aa0aa;margin-top:2px}
+#app>.row{margin-bottom:18px}
+details{margin:0 0 10px;border:1px solid #2a2e37;border-radius:10px;background:#1b1e25}
+summary{display:flex;align-items:center;gap:8px;padding:12px 14px;font-weight:600;cursor:pointer;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary .count{margin-left:auto;font-weight:400;font-size:.85rem;color:#9aa0aa}
+.dot{width:9px;height:9px;border-radius:50%;flex:none}
+details .row{padding:0 12px 12px}
+footer{margin-top:28px;text-align:center}
+footer a{color:#9aa0aa;font-size:.9rem}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header>
+<h1>Study</h1>
+<input id="q" type="search" placeholder="Search…" autocomplete="off" spellcheck="false">
+</header>
+<main id="app"></main>
+<footer><a href="flashcards.html">Flashcards</a></footer>
+<script>
+const TOOLS=[
+{name:'Flashcards',file:'flashcards.html',group:'Study & review',desc:'the flashcard viewer and loader',pin:true},
+{name:'Chinese TTS',file:'learn-chinese-tts.html',group:'Study & review',desc:'flashcards with audio for any language',pin:true},
+{name:'Study Chinese',file:'study-chinese.html',group:'Study & review',desc:'word grid, tap to hear',pin:true},
+{name:'Study It',file:'study-it.html',group:'Study & review',desc:'term / definition cards, tap to reveal'},
+{name:'Memorize Verses',file:'learn-memorize-verses.html',group:'Study & review'},
+{name:'Learn Scripture',file:'learn-scripture.html',group:'Study & review'},
+{name:'Memorize With Audio',file:'memorizeWithAudio.html',group:'Study & review'},
+{name:'Role Play Drill',file:'learn-role-play.html',group:'Study & review'},
+{name:'Crossword',file:'crossword_reveal.html',group:'Study & review'},
+{name:'Anki Manager',file:'anki_manager.html',group:'Study & review'},
+{name:'Learn Google',file:'learn-google.html',group:'Study & review'},
+{name:'Read Aloud',file:'read-aloud.html',group:'Reading'},
+{name:'Read Literature',file:'read-literature.html',group:'Reading'},
+{name:'Read Nonfiction',file:'read-nonfiction.html',group:'Reading'},
+{name:'Text Narrator',file:'text_narrator.html',group:'Reading'},
+{name:'Commentary',file:'https://commentary-rust.vercel.app/commentary',group:'Reading',desc:'Bible text + commentary'},
+{name:'Print Glossary',file:'print-glossary.html',group:'Make & print cards',desc:'words or sentences → Chinese, pinyin, jyutping, printable',pin:true},
+{name:'Print Cards',file:'print-cards.html',group:'Make & print cards',desc:'8 cards per Letter sheet',pin:true},
+{name:'Chinese → CSV',file:'parse_chinese_to_csv.html',group:'Make & print cards'},
+{name:'Google Parser',file:'parse-google-docs-to-csv-for-google.html',group:'Make & print cards'},
+{name:'Remove Chinese',file:'parse_remove_chinese.html',group:'Make & print cards'},
+{name:'Split Chinese / English',file:'parse_remove_chinese2.html',group:'Make & print cards'},
+{name:'YT Script Parser',file:'parse_youtube_chinese_script.html',group:'Make & print cards'},
+{name:'Chinese CSV → Table',file:'chinese-csv-to-table.html',group:'Make & print cards'},
+{name:'Spanish CSV → Table',file:'spanish-csv-to-table.html',group:'Make & print cards'},
+{name:'Parse CSV Down',file:'parse-csv-down.html',group:'Make & print cards'},
+{name:'Paste → Outline',file:'pasteToOutline.html',group:'Make & print cards'},
+{name:'Text Editor',file:'paste-and-preview.html',group:'Make & print cards'},
+{name:'Tutor',file:'tutor.html',group:'AI teachers & chat',pin:true},
+{name:'Teacher',file:'teacher.html',group:'AI teachers & chat'},
+{name:'Spiritual',file:'spiritual_teacher.html',group:'AI teachers & chat'},
+{name:'Literature Teacher',file:'literature_teacher.html',group:'AI teachers & chat'},
+{name:'Topic Teacher',file:'topic_teacher.html',group:'AI teachers & chat'},
+{name:'Economics',file:'economic_teacher.html',group:'AI teachers & chat'},
+{name:'Talking Head',file:'talkinghead.html',group:'AI teachers & chat'},
+{name:'Drama',file:'drama.html',group:'AI teachers & chat'},
+{name:'Translator',file:'translator.html',group:'AI teachers & chat'},
+{name:'Quiz Chat',file:'quiz-chat.html',group:'AI teachers & chat'},
+{name:'Interview',file:'job_interviewer.html',group:'AI teachers & chat'},
+{name:'Mock Interview',file:'interview-chat.html',group:'AI teachers & chat'},
+{name:'Sermon Transcribe',file:'sermon-transcribe.html',group:'AI teachers & chat'},
+{name:'Code Chat',file:'code_chat.html',group:'AI teachers & chat'},
+{name:'French TTS',file:'learn-french-tts.html',group:'Other languages'},
+{name:'Korean TTS',file:'learn-korean-tts-2.html',group:'Other languages'},
+{name:'Spanish TTS',file:'learn-spanish-tts-3.html',group:'Other languages'},
+{name:'Learn Hebrew',file:'learn-hebrew.html',group:'Other languages'},
+{name:'Image Notes',file:'imageNotes.html',group:'Tools & media',pin:true},
+{name:'Google Notes',file:'googlenotes.html',group:'Tools & media'},
+{name:'Dropbox Images',file:'dropboxImageLoader.html',group:'Tools & media'},
+{name:'Todo',file:'todo-list.html',group:'Tools & media'},
+{name:'Tally Logger',file:'tallyLogger/index.html',group:'Tools & media'},
+{name:'Music',file:'musicindex.html',group:'Tools & media'},
+{name:'Classical Player',file:'classical_player.html',group:'Tools & media'},
+{name:'Blink Metronome',file:'blinkMetronome.html',group:'Tools & media'},
+];
+const GROUPS=['Study & review','Reading','Make & print cards','AI teachers & chat','Other languages','Tools & media'];
+const ACCENT={'Study & review':'#6aa9ff','Reading':'#7ddc8a','Make & print cards':'#e8c46a','AI teachers & chat':'#d98ae0','Other languages':'#63d6cb','Tools & media':'#ff9a7a'};
+const LS='study-open-groups',app=document.getElementById('app'),q=document.getElementById('q');
+let open={};try{open=JSON.parse(localStorage.getItem(LS))||{}}catch(_){}
+const pill=t=>`<a class="pill" href="${t.file}" style="--accent:${ACCENT[t.group]}"${t.file.startsWith('http')?' target="_blank" rel="noopener"':''}><span class="n">${t.name}</span>${t.desc?`<span class="d">${t.desc}</span>`:''}</a>`;
+function render(){
+  const term=q.value.trim().toLowerCase();
+  let html='';
+  if(!term)html+=`<h2>Pinned</h2><div class="row">${TOOLS.filter(t=>t.pin).map(pill).join('')}</div>`;
+  for(const g of GROUPS){
+    let tools=TOOLS.filter(t=>t.group===g);
+    if(term){
+      tools=tools.filter(t=>t.name.toLowerCase().includes(term)||(t.desc||'').toLowerCase().includes(term));
+      if(!tools.length)continue;
+    }
+    html+=`<details${term||open[g]?' open':''} data-group="${g}"><summary><span class="dot" style="background:${ACCENT[g]}"></span>${g}<span class="count">${tools.length}</span></summary><div class="row">${tools.map(pill).join('')}</div></details>`;
+  }
+  app.innerHTML=html;
+}
+q.addEventListener('input',render);
+q.addEventListener('keydown',e=>{
+  if(e.key==='Enter'){const a=app.querySelector('.pill');if(a)a.click()}
+  else if(e.key==='Escape'){q.value='';render()}
+});
+app.addEventListener('toggle',e=>{
+  const d=e.target;
+  if(d.tagName!=='DETAILS'||q.value.trim())return;
+  open[d.dataset.group]=d.open;
+  localStorage.setItem(LS,JSON.stringify(open));
+},true);
+render();
+if(matchMedia('(hover:hover) and (pointer:fine)').matches)q.focus();
+</script>
+</body>
+</html>

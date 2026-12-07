@@ -263,6 +263,10 @@
         }
 
         /* ── Button filter widget ── */
+        .tools-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: center; margin: 14px 0; }
+        .all-tools-link { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 18px; border-radius: 8px;
+            background: rgba(255,255,255,0.12); color: #fff; font-weight: 600; text-decoration: none; }
+        .all-tools-link:hover { background: rgba(255,255,255,0.2); }
         #btnFilterSection {
             display: flex;
             align-items: center;
@@ -976,50 +980,11 @@
             <button class="big-rating-btn big-rating-3" id="bigRate3Btn">3 Mastered</button>
         </div>
 
-        <div id="btnFilterSection">
-            <input id="btnFilterInput" type="text" placeholder="Filter tools…" autocomplete="off">
-            <button id="btnFilterClear" title="Clear filter" aria-label="Clear filter">&#10005;</button>
+        <div class="tools-row">
+            <a class="all-tools-link" href="index.html">&#9776; All tools</a>
+            <input type="file" id="folderFlatInput" accept=".txt,.md" multiple style="display:none">
+            <button class="paste-btn" id="folderFlatBtn" title="Load .txt or .md files" style="border: 2px dotted;">Load .txt File</button>
         </div>
-        <div id="btnFilterNoResults">No matching tools</div>
-
-        <button class="paste-btn" id="pasteToOutlineBtn" title="Open Paste → Outline" style="border: 2px solid #7a5c2e; color: #7a5c2e;">Paste → Outline</button>
-        <button class="paste-btn" id="tallyLoggerBtn" title="Open Tally Logger" style="border: 2px solid #3f6b4a; color: #3f6b4a;">Tally Logger</button>
-        <input type="file" id="folderFlatInput" accept=".txt,.md" multiple style="display:none">
-        <button class="paste-btn" id="folderFlatBtn" title="Load .txt or .md files" style="border: 2px dotted;">Load .txt File</button>
-        <button class="paste-btn" id="todoListBtn" title="Open Todo List" style="border: 2px solid #0FC0F5; color: #0FC0F5;">Todo</button>
-        <button class="paste-btn" id="crosswordRevealBtn" title="Open Crossword Reveal" style="border: 2px solid #2a4d8f; color: #2a4d8f;">Crossword</button>
-        <button class="paste-btn" id="googleParserBtn" title="Open Google Docs CSV Parser" style="border: 2px solid #f59e0b; color: #f59e0b;">Google Parser</button>
-        <button class="paste-btn" id="learnMemorizeBtn" title="Open Memorize Verses" style="border: 2px solid #7c3aed; color: #7c3aed;">Memorize</button>
-        <button class="paste-btn" id="learnChineseTtsBtn" title="Open Chinese Lyrics Reader" style="border: 2px solid #e11d48; color: #e11d48;">Chinese TTS</button>
-        <button class="paste-btn" id="ankiManagerBtn" title="Open Anki Manager" style="border: 2px solid #2563eb; color: #2563eb;" onclick="window.open('anki_manager.html', '_blank')">Anki Manager</button>
-        <button class="paste-btn" id="learnGoogleBtn" title="Open Learn Google" style="border: 2px solid #4285f4; color: #4285f4;">Learn-Google</button>
-        <button class="paste-btn" id="learnFrenchTtsBtn" title="Open French Vocab Reader" style="border: 2px solid #1d4ed8; color: #1d4ed8;">French TTS</button>
-        <button class="paste-btn" id="learnKoreanTtsBtn" title="Open Korean Lyrics Reader" style="border: 2px solid #ec4899; color: #ec4899;">Korean TTS</button>
-        <button class="paste-btn" id="learnHebrewBtn" title="Open Learn Hebrew" style="border: 2px solid #0891b2; color: #0891b2;">Learn Hebrew</button>
-        <button class="paste-btn" id="learnSpanishBtn" title="Open Learn Spanish" style="border: 2px solid #dc2626; color: #dc2626;">Learn Spanish</button>
-
-        <button class="paste-btn" id="learnScriptureBtn" title="Open Learn Scripture" style="border: 2px solid #92400e; color: #92400e;">Learn Scripture</button>
-        <button class="paste-btn" id="musicBtn" title="Open Music" style="border: 2px solid #16a34a; color: #16a34a;">Music</button>
-        <button class="paste-btn" id="imageNotesBtn" title="Open Image Notes" style="border: 2px solid #f97316; color: #f97316;">Image Notes</button>
-        <button class="paste-btn" id="ttsPlayerBtn" title="Open TTS Transcript Player" style="border: 2px solid #8b5cf6; color: #16a34a;">Text Narrator</button>
-        <button class="paste-btn" id="parseRemoveChineseBtn" title="Open Remove Chinese Parser" style="border: 2px solid #dc2626; color: #dc2626;">Remove Chinese</button>
-        <button class="paste-btn" id="parseYoutubeScriptBtn" title="Open YouTube Chinese Script Parser" style="border: 2px solid #7c3aed; color: #7c3aed;">YT Script Parser</button>
-        <button class="paste-btn" id="textEditorBtn" title="Open Text Editor" style="border: 2px solid #7c3aed; color: #7c3aed;" onclick="window.open('paste-and-preview.html', '_blank')">Text Editor</button>
-        <button class="paste-btn" id="readLiteratureBtn" title="Open Read Literature" style="border: 2px solid #b45309; color: #b45309;" onclick="window.open('read-literature.html', '_blank')">Read Literature</button>
-        <button class="paste-btn" id="readNonfictionBtn" title="Open Read Nonfiction" style="border: 2px solid #0369a1; color: #0369a1;" onclick="window.open('read-nonfiction.html', '_blank')">Read Nonfiction</button>
-        <button class="paste-btn" id="googleNotesBtn" title="Open Google Doc Voice Notes" style="border: 2px solid #0d9488; color: #0d9488;" onclick="window.open('googlenotes.html', '_blank')">Google Notes</button>
-        <button class="paste-btn" id="dropboxImageLoaderBtn" title="Open Dropbox Image Loader" style="border: 2px solid #0061fe; color: #0061fe;" onclick="window.open('dropboxImageLoader.html', '_blank')">Dropbox Images</button>
-        <button class="paste-btn" id="tutorBtn" title="Open Live Tutor" style="border: 2px solid #7c3aed; color: #7c3aed;" onclick="window.open('tutor.html', '_blank')">Tutor</button>
-        <button class="paste-btn" id="dramaBtn" title="Open Drama Rehearsal" style="border: 2px solid #db2777; color: #db2777;" onclick="window.open('drama.html', '_blank')">Drama</button>
-        <button class="paste-btn" id="translatorBtn" title="Open Live Translator" style="border: 2px solid #0d9488; color: #0d9488;" onclick="window.open('translator.html', '_blank')">Translator</button>
-        <button class="paste-btn" id="teacherBtn" title="Open Spiritual Teacher" style="border: 2px solid #b45309; color: #b45309;" onclick="window.open('spiritual_teacher.html', '_blank')">Spiritual</button>
-        <button class="paste-btn" id="ctxTeacherBtn" title="Open Context Teacher" style="border: 2px solid #4f46e5; color: #4f46e5;" onclick="window.open('teacher.html', '_blank')">Teacher</button>
-        <button class="paste-btn" id="jobInterviewerBtn" title="Open Job Interviewer" style="border: 2px solid #0369a1; color: #0369a1;" onclick="window.open('job_interviewer.html', '_blank')">Interview</button>
-        <button class="paste-btn" id="blinkMetronomeBtn" title="Open Blink Metronome" style="border: 2px solid #e11d48; color: #e11d48;" onclick="window.open('blinkMetronome.html', '_blank')">Blink Metronome</button>
-        <button class="paste-btn" id="commentaryBtn" title="Open Commentary (Shared Bible: text + commentary panes)" style="border: 2px solid #0f766e; color: #0f766e;" onclick="window.open('https://commentary-rust.vercel.app/commentary', '_blank', 'noopener')">Commentary</button>
-        <button class="paste-btn" id="talkingHeadBtn" title="Open Talking Head (3D head that lip-syncs pasted text)" style="border: 2px solid #c4452d; color: #c4452d;" onclick="window.open('talkinghead.html', '_blank')">Talking Head</button>
-        <button class="paste-btn" id="economicTeacherBtn" title="Open Economic Teacher (paste a news article, the head explains it out loud)" style="border: 2px solid #4ea1d3; color: #4ea1d3;" onclick="window.open('economic_teacher.html', '_blank')">Economics</button>
-        <button class="paste-btn" id="topicTeacherBtn" title="Open Topic Teacher (pick a subject, load your own material, the head teaches it)" style="border: 2px solid #7aa95c; color: #7aa95c;" onclick="window.open('topic_teacher.html', '_blank')">Topic Teacher</button>
 
         <!-- Input Section -->
         <div class="input-section" id="inputSection">
@@ -2401,79 +2366,6 @@ God loves the world
             });
 
 
-            document.getElementById('pasteToOutlineBtn').addEventListener('click', () => {
-                window.open('pasteToOutline.html', '_blank');
-            });
-
-            document.getElementById('tallyLoggerBtn').addEventListener('click', () => {
-                window.open('tallyLogger/index.html', '_blank');
-            });
-
-            document.getElementById('learnFrenchTtsBtn').addEventListener('click', () => {
-                window.open('learn-french-tts.html', '_blank');
-            });
-
-            document.getElementById('learnKoreanTtsBtn').addEventListener('click', () => {
-                window.open('learn-korean-tts-2.html', '_blank');
-            });
-
-            document.getElementById('learnHebrewBtn').addEventListener('click', () => {
-                window.open('learn-hebrew.html', '_blank');
-            });
-
-            document.getElementById('learnSpanishBtn').addEventListener('click', () => {
-                window.open('learn-spanish-tts-3.html', '_blank');
-            });
-
-
-            document.getElementById('todoListBtn').addEventListener('click', () => {
-                window.open('todo-list.html', '_blank');
-            });
-
-            document.getElementById('crosswordRevealBtn').addEventListener('click', () => {
-                window.open('crossword-reveal.html', '_blank');
-            });
-
-            document.getElementById('learnScriptureBtn').addEventListener('click', () => {
-                window.open('learn-scripture.html', '_blank');
-            });
-
-            document.getElementById('googleParserBtn').addEventListener('click', () => {
-                window.open('parse-google-docs-to-csv-for-google.html', '_blank');
-            });
-
-            document.getElementById('learnMemorizeBtn').addEventListener('click', () => {
-                window.open('learn-memorize-verses.html', '_blank');
-            });
-
-            document.getElementById('learnChineseTtsBtn').addEventListener('click', () => {
-                window.open('learn-chinese-tts.html', '_blank');
-            });
-
-            document.getElementById('learnGoogleBtn').addEventListener('click', () => {
-                window.open('learn-google.html', '_blank');
-            });
-
-            document.getElementById('musicBtn').addEventListener('click', () => {
-                window.open('music.html', '_blank');
-            });
-
-            document.getElementById('imageNotesBtn').addEventListener('click', () => {
-                window.open('imageNotes.html', '_blank');
-            });
-
-            document.getElementById('ttsPlayerBtn').addEventListener('click', () => {
-                window.open('text_narrator.html', '_blank');
-            });
-
-            document.getElementById('parseRemoveChineseBtn').addEventListener('click', () => {
-                window.open('parse_remove_chinese.html', '_blank');
-            });
-
-            document.getElementById('parseYoutubeScriptBtn').addEventListener('click', () => {
-                window.open('parse_youtube_chinese_script.html', '_blank');
-            });
-
             document.getElementById('folderFlatInput').addEventListener('change', async function() {
                 if (!this.files.length) return;
                 const textarea = document.getElementById('inputTextarea');
@@ -2549,111 +2441,6 @@ God loves the world
             });
         });
 
-        /* ── Button filter (T004/T005/T006/T007) ── */
-        var _btnFilterFocusedIndex = -1;
-
-        function _getBtnFilterVisible() {
-            return Array.from(document.querySelectorAll('.paste-btn'))
-                .filter(function(b) { return b.style.display !== 'none'; });
-        }
-        function _clearBtnFilterHighlight() {
-            document.querySelectorAll('.paste-btn.filter-focus').forEach(function(b) {
-                b.classList.remove('filter-focus');
-            });
-        }
-        function _setBtnFilterFocus(index) {
-            var items = _getBtnFilterVisible();
-            if (!items.length) return;
-            _clearBtnFilterHighlight();
-            _btnFilterFocusedIndex = Math.max(0, Math.min(index, items.length - 1));
-            var target = items[_btnFilterFocusedIndex];
-            target.classList.add('filter-focus');
-            target.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-        }
-        function _activateBtnFilterItem() {
-            var items = _getBtnFilterVisible();
-            if (_btnFilterFocusedIndex < 0 || _btnFilterFocusedIndex >= items.length) return;
-            items[_btnFilterFocusedIndex].click();
-        }
-        function filterButtons() {
-            var query = document.getElementById('btnFilterInput').value.trim().toLowerCase();
-            var buttons = document.querySelectorAll('.paste-btn');
-            var anyVisible = false;
-            buttons.forEach(function(btn) {
-                var label = btn.textContent.trim().toLowerCase();
-                var match = !query || label.includes(query);
-                btn.style.display = match ? '' : 'none';
-                if (match) anyVisible = true;
-            });
-            document.getElementById('btnFilterNoResults').style.display =
-                (query && !anyVisible) ? '' : 'none';
-            _btnFilterFocusedIndex = -1;
-            _clearBtnFilterHighlight();
-        }
-        function clearFilter() {
-            document.getElementById('btnFilterInput').value = '';
-            filterButtons();
-            document.getElementById('btnFilterInput').focus();
-        }
-
-        (function() {
-            var inp = document.getElementById('btnFilterInput');
-            var clr = document.getElementById('btnFilterClear');
-            if (!inp) return;
-
-            // Live filter
-            inp.addEventListener('input', filterButtons);
-
-            // Clear button
-            if (clr) clr.addEventListener('click', clearFilter);
-
-            // Enter / ArrowDown from input → jump into list
-            inp.addEventListener('keydown', function(e) {
-                if (e.key === 'Enter' || e.key === 'ArrowDown') {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    var items = _getBtnFilterVisible();
-                    if (items.length) {
-                        _setBtnFilterFocus(0);
-                        inp.blur();
-                    }
-                }
-            });
-
-            // Global keydown: list navigation + Escape
-            document.addEventListener('keydown', function(e) {
-                // Escape: only intercept when filter has content or a button is highlighted
-                if (e.key === 'Escape') {
-                    var hasQuery = inp.value.trim().length > 0;
-                    var hasHighlight = _btnFilterFocusedIndex >= 0;
-                    if (hasQuery || hasHighlight) {
-                        e.preventDefault();
-                        _btnFilterFocusedIndex = -1;
-                        clearFilter();
-                    }
-                    return;
-                }
-                // Arrow/Enter navigation: only when not typing in the filter input
-                if (document.activeElement === inp) return;
-                if (_btnFilterFocusedIndex < 0) return;
-                var items = _getBtnFilterVisible();
-                if (!items.length) return;
-                if (e.key === 'ArrowDown') {
-                    e.preventDefault();
-                    _setBtnFilterFocus(
-                        _btnFilterFocusedIndex + 1 >= items.length ? 0 : _btnFilterFocusedIndex + 1
-                    );
-                } else if (e.key === 'ArrowUp') {
-                    e.preventDefault();
-                    _setBtnFilterFocus(
-                        _btnFilterFocusedIndex - 1 < 0 ? items.length - 1 : _btnFilterFocusedIndex - 1
-                    );
-                } else if (e.key === 'Enter') {
-                    e.preventDefault();
-                    _activateBtnFilterItem();
-                }
-            });
-        })();
     </script>
 </body>
 </html>
