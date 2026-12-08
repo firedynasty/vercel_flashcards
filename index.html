@@ -35,7 +35,7 @@ footer a{color:#9aa0aa;font-size:.9rem}
 <input id="q" type="search" placeholder="Search…" autocomplete="off" spellcheck="false">
 </header>
 <main id="app"></main>
-<footer><a href="flashcards.html">Flashcards</a></footer>
+<footer><a href="flashcards.html" target="_blank" rel="noopener">Flashcards</a></footer>
 <script>
 const TOOLS=[
 {name:'Flashcards',file:'flashcards.html',group:'Study & review',desc:'the flashcard viewer and loader',pin:true},
@@ -61,6 +61,7 @@ const TOOLS=[
 {name:'Remove Chinese',file:'parse_remove_chinese.html',group:'Make & print cards'},
 {name:'Split Chinese / English',file:'parse_remove_chinese2.html',group:'Make & print cards'},
 {name:'YT Script Parser',file:'parse_youtube_chinese_script.html',group:'Make & print cards'},
+{name:'Parse → One Line',file:'parse_to_one_line.html',group:'Make & print cards',desc:'join all lines into one'},
 {name:'Chinese CSV → Table',file:'chinese-csv-to-table.html',group:'Make & print cards'},
 {name:'Spanish CSV → Table',file:'spanish-csv-to-table.html',group:'Make & print cards'},
 {name:'Parse CSV Down',file:'parse-csv-down.html',group:'Make & print cards'},
@@ -97,7 +98,7 @@ const GROUPS=['Study & review','Reading','Make & print cards','AI teachers & cha
 const ACCENT={'Study & review':'#6aa9ff','Reading':'#7ddc8a','Make & print cards':'#e8c46a','AI teachers & chat':'#d98ae0','Other languages':'#63d6cb','Tools & media':'#ff9a7a'};
 const LS='study-open-groups',app=document.getElementById('app'),q=document.getElementById('q');
 let open={};try{open=JSON.parse(localStorage.getItem(LS))||{}}catch(_){}
-const pill=t=>`<a class="pill" href="${t.file}" style="--accent:${ACCENT[t.group]}"${t.file.startsWith('http')?' target="_blank" rel="noopener"':''}><span class="n">${t.name}</span>${t.desc?`<span class="d">${t.desc}</span>`:''}</a>`;
+const pill=t=>`<a class="pill" href="${t.file}" style="--accent:${ACCENT[t.group]}" target="_blank" rel="noopener"><span class="n">${t.name}</span>${t.desc?`<span class="d">${t.desc}</span>`:''}</a>`;
 function render(){
   const term=q.value.trim().toLowerCase();
   let html='';

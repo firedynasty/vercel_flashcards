@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Parse to One Line</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, 'Inter', sans-serif;
+    background: #f9f9f7;
+    min-height: 100vh;
+    color: #1a1a1a;
+  }
+  .container {
+    max-width: 1000px;
+    margin: 0 auto;
+    padding: 24px 20px;
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+  }
+  h1 { font-size: 22px; font-weight: 700; margin-bottom: 4px; }
+  .subtitle { font-size: 12px; color: #888; margin-bottom: 16px; }
+
+  .btn {
+    border: none; border-radius: 6px; padding: 8px 16px;
+    font-weight: 600; font-size: 13px; cursor: pointer; transition: opacity 0.15s;
+    font-family: inherit;
+  }
+  .btn:hover { opacity: 0.85; }
+  .btn.primary { background: #2563eb; color: white; }
+  .btn.outline { background: none; border: 1px solid #ccc; color: #555; }
+
+  /* ── CONTROLS ── */
+  .controls {
+    background: white;
+    border: 1px solid #e0e0e0;
+    border-radius: 10px;
+    padding: 12px 16px;
+    margin-bottom: 14px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .controls-label {
+    font-size: 12px; font-weight: 600; color: #888; text-transform: uppercase;
+    letter-spacing: 0.5px; white-space: nowrap;
+  }
+  .toggle-group { display: flex; gap: 6px; }
+  .toggle-group button {
+    padding: 6px 14px; border-radius: 20px; font-size: 12px; font-weight: 600;
+    cursor: pointer; border: 1px solid #ddd; background: white; color: #555;
+    transition: all 0.15s; font-family: inherit;
+  }
+  .toggle-group button.active {
+    background: #2563eb; color: white; border-color: #2563eb;
+  }
+
+  #customSep {
+    border: 1px solid #ddd; border-radius: 6px; padding: 6px 10px;
+    font-size: 12px; font-family: inherit; width: 110px; outline: none;
+  }
+  #customSep:focus { border-color: #2563eb; }
+
+  .check-label {
+    display: flex; align-items: center; gap: 6px;
+    font-size: 12px; font-weight: 600; color: #555; cursor: pointer;
+    white-space: nowrap; user-select: none;
+  }
+  .check-label input { accent-color: #2563eb; width: 14px; height: 14px; cursor: pointer; }
+
+  .divider { width: 1px; height: 28px; background: #e0e0e0; }
+
+  .action-btns { display: flex; gap: 8px; margin-left: auto; align-items: center; }
+  .stats { font-size: 11px; color: #888; white-space: nowrap; }
+  .status-msg { font-size: 12px; color: #16a34a; min-width: 50px; }
+
+  /* ── TEXTAREAS ── */
+  .editors {
+    display: flex;
+    gap: 14px;
+    flex: 1;
+    min-height: 0;
+  }
+  .editor-col {
+    display: flex; flex-direction: column; flex: 1; gap: 6px;
+  }
+  .editor-col label {
+    font-size: 11px; font-weight: 700; color: #888;
+    text-transform: uppercase; letter-spacing: 0.5px;
+  }
+  .editor-col textarea {
+    flex: 1;
+    background: white;
+    border: 1px solid #e0e0e0;
+    border-radius: 10px;
+    padding: 14px 16px;
+    font-family: -apple-system, 'Inter', sans-serif;
+    font-size: 13px;
+    line-height: 1.65;
+    color: #1a1a1a;
+    resize: none;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  .editor-col textarea:focus { border-color: #2563eb; }
+  #output { background: #f9f9f7; color: #374151; }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <h1>Parse to One Line</h1>
+  <p class="subtitle">Paste multi-line text and get it back as a single line — all newlines removed.</p>
+
+  <div class="controls">
+    <span class="controls-label">Join</span>
+    <div class="toggle-group">
+      <button id="joinRemove" class="active" onclick="setJoin('remove')">Remove</button>
+      <button id="joinSpace" onclick="setJoin('space')">Space</button>
+      <button id="joinCustom" onclick="setJoin('custom')">Custom</button>
+    </div>
+    <input type="text" id="customSep" placeholder="separator…" style="display:none" oninput="doParse()">
+
+    <label class="check-label">
+      <input type="checkbox" id="stripLiteral" checked onchange="doParse()">
+      Also strip literal \n
+    </label>
+
+    <div class="divider"></div>
+
+    <div class="action-btns">
+      <span class="stats" id="stats"></span>
+      <span class="status-msg" id="statusMsg"></span>
+      <button class="btn outline" onclick="doClear()">Clear</button>
+      <button class="btn outline" onclick="doCopy()">Copy Output</button>
+      <button class="btn primary" onclick="doParse()">Parse</button>
+    </div>
+  </div>
+
+  <div class="editors">
+    <div class="editor-col">
+      <label>Input</label>
+      <textarea id="input" placeholder="Paste your multi-line text here…&#10;&#10;Every line gets joined into a single&#10;line, with the line breaks&#10;removed.&#10;&#10;Literal \n sequences (backslash + n)&#10;are treated as line breaks too&#10;when that option is on."></textarea>
+    </div>
+    <div class="editor-col">
+      <label>Output</label>
+      <textarea id="output" readonly></textarea>
+    </div>
+  </div>
+
+</div>
+
+<script>
+let joinMode = 'remove';
+
+function setJoin(mode) {
+  joinMode = mode;
+  document.getElementById('joinRemove').classList.toggle('active', mode === 'remove');
+  document.getElementById('joinSpace').classList.toggle('active',  mode === 'space');
+  document.getElementById('joinCustom').classList.toggle('active', mode === 'custom');
+  document.getElementById('customSep').style.display = mode === 'custom' ? '' : 'none';
+  if (mode === 'custom') document.getElementById('customSep').focus();
+  doParse();
+}
+
+function getSeparator() {
+  if (joinMode === 'remove') return '';
+  if (joinMode === 'space')  return ' ';
+  return document.getElementById('customSep').value;
+}
+
+function doParse() {
+  const raw = document.getElementById('input').value;
+  const out = document.getElementById('output');
+  const stats = document.getElementById('stats');
+
+  if (!raw) {
+    out.value = '';
+    stats.textContent = '';
+    return;
+  }
+
+  let text = raw;
+  const lineCount = text.split(/\r\n|\r|\n/).length;
+
+  // Turn literal "\n" sequences into real line breaks so they get joined too
+  if (document.getElementById('stripLiteral').checked) {
+    text = text.replace(/\\n/g, '\n');
+  }
+
+  out.value = text.split(/\r\n|\r|\n/).join(getSeparator());
+  stats.textContent = lineCount + (lineCount === 1 ? ' line' : ' lines') +
+                       ' → 1 line · ' + out.value.length + ' chars';
+}
+
+function doCopy() {
+  const out = document.getElementById('output').value;
+  if (!out) return;
+  navigator.clipboard.writeText(out).then(() => {
+    const msg = document.getElementById('statusMsg');
+    msg.textContent = 'Copied!';
+    setTimeout(() => msg.textContent = '', 1500);
+  }).catch(() => {
+    // Fallback for browsers/blocked clipboard permissions
+    const el = document.getElementById('output');
+    el.select();
+    document.execCommand('copy');
+    const msg = document.getElementById('statusMsg');
+    msg.textContent = 'Copied!';
+    setTimeout(() => msg.textContent = '', 1500);
+  });
+}
+
+function doClear() {
+  document.getElementById('input').value  = '';
+  document.getElementById('output').value = '';
+  document.getElementById('stats').textContent = '';
+  document.getElementById('statusMsg').textContent = '';
+}
+
+// Live parse as you type or paste
+let parseTimer = null;
+document.getElementById('input').addEventListener('input', function() {
+  clearTimeout(parseTimer);
+  parseTimer = setTimeout(doParse, 150);
+});
+</script>
+</body>
+</html>
