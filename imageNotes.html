@@ -192,14 +192,14 @@
         <input type="range" id="strokeSize" min="2" max="20" value="2" style="width:75px; height:24px;">
         <button style="display:none;" class="ml-2 px-2 py-0.5 rounded focus:outline-none text-xs font-semibold bg-amber-500 text-white hover:bg-amber-600" id="notesBtn" title="Open notes (synced to Dropbox)">save *</button>
         <button class="ml-2 px-2 py-0.5 rounded focus:outline-none text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700" id="ocrBtn" title="Extract text (English) — asks canvas or image if one is loaded">OCR</button>
+        <button class="ml-2 px-2 py-0.5 rounded focus:outline-none text-xs font-semibold bg-amber-600 text-white hover:bg-amber-700" id="colOpenBtn" title="Peek at, copy, or clear the collected text">Collected (0)</button>
+        <button class="ml-2 px-2 py-0.5 rounded focus:outline-none text-xs font-semibold bg-sky-600 text-white hover:bg-sky-700" id="colPasteBtn" title="Add whatever is on your clipboard to the collection as a new entry">+ 📋</button>
         <button class="ml-2 px-2 py-0.5 rounded focus:outline-none text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700" id="ocrChinBtn" title="Extract text (Chinese) — asks canvas or image if one is loaded">中文</button>
         <button class="ml-2 px-2 py-0.5 rounded focus:outline-none text-xs font-semibold bg-slate-600 text-white hover:bg-slate-700" id="ocrModelBtn" title="Choose the OCR model">Model: Auto</button>
         <button style="display:none;" class="ml-2 px-2 py-0.5 rounded focus:outline-none text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700" id="txtNotesBtn" title="Open text notes (synced to Dropbox)">Notes</button>
         <button class="hidden ml-2 px-2 py-0.5 rounded focus:outline-none text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700" id="gnSignInBtn" title="Sign in with Google">G Sign In</button>
         <button class="hidden ml-2 px-2 py-0.5 rounded focus:outline-none text-xs font-semibold bg-indigo-500 text-white hover:bg-indigo-600 disabled:opacity-50" id="gnRecentBtn" disabled title="Pick a recent Google Doc">Recent ▾</button>
         <span id="gnDocName" style="display:none; font-size:11px; color:#94a3b8; align-self:center; max-width:140px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"></span>
-        <button class="ml-2 px-2 py-0.5 rounded focus:outline-none text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-50" id="gnSaveBtn" title="OCR the canvas or loaded image, add the text to the collection, and clear it">Save</button>
-        <button class="ml-2 px-2 py-0.5 rounded focus:outline-none text-xs font-semibold bg-amber-600 text-white hover:bg-amber-700" id="colOpenBtn" title="Peek at, copy, or clear the collected text">Collected (0)</button>
         <span id="gnStatus" style="font-size:10px; color:#94a3b8; align-self:center; max-width:120px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"></span>
         <button class="ml-2 px-2 py-0.5 rounded focus:outline-none text-xs font-semibold bg-teal-500 text-white hover:bg-teal-600" id="savePngBtn" title="Save drawing as PNG to device">&#8595; PNG</button>
     </div>
@@ -221,6 +221,7 @@
         <div id="colInfo" style="font-size:12px; color:#94a3b8;"></div>
         <textarea id="colText" style="background:#0f172a; color:#e2e8f0; border:1px solid #334155; border-radius:8px; padding:12px; font-size:14px; line-height:1.6; resize:vertical; font-family:inherit; outline:none; min-height:220px;" placeholder="Nothing collected yet. Every OCR adds its text here."></textarea>
         <div style="font-size:11px; color:#64748b;">Entries are separated by a line containing only ---. You can edit here.</div>
+        <button id="colModalPasteBtn" style="width:100%; padding:10px 0; font-size:14px; border:none; border-radius:8px; background:#0284c7; color:white; cursor:pointer; font-weight:600;">+ Add clipboard</button>
         <div style="display:flex; gap:8px;">
           <button id="colCopyBtn" style="flex:1; padding:10px 0; font-size:14px; border:none; border-radius:8px; background:#2563eb; color:white; cursor:pointer; font-weight:600;">Copy</button>
           <button id="colCopyClearBtn" style="flex:1; padding:10px 0; font-size:14px; border:none; border-radius:8px; background:#059669; color:white; cursor:pointer; font-weight:600;">Copy + clear</button>
@@ -1187,13 +1188,6 @@
             ocrOverlay.style.display = 'none';
             colOpen();
         });
-        // Toolbar "Save": one click — extract text from the canvas (silently,
-        // no overlay) and append it straight to the target Doc. gnSaveViaOcr
-        // is defined further down (function declarations are hoisted), next
-        // to the OCR helpers it shares with ocrRun().
-        document.getElementById('gnSaveBtn').addEventListener('click', function() {
-            gnSaveViaOcr(this);
-        });
 
         // ── SAVE PNG TO DEVICE ──
         document.getElementById('savePngBtn').addEventListener('click', async function() {
@@ -1264,8 +1258,7 @@
 
         // Crops the canvas to its drawn content (+padding) and returns
         // { dataUrl, base64 }, or null (having already alerted) if there's
-        // nothing to crop. Shared by ocrRun() (overlay flow) and
-        // gnSaveViaOcr() (one-click toolbar flow).
+        // nothing to crop. Used by ocrRun().
         function cropCanvasForOcr() {
             if (strokes.length === 0) { alert('Nothing drawn yet.'); return null; }
 
@@ -1386,7 +1379,7 @@
             { id: 'gemini-31-lite', label: 'Gemini 3.1 Flash-Lite', sub: '$0.25 in / $1.50 out per 1M — better layout comprehension' },
             { id: 'gemini-lite', label: 'Gemini 3.5 Flash-Lite', sub: 'cheapest, fastest' },
             { id: 'gemini-flash',label: 'Gemini 3.8 Flash',      sub: 'better on messy handwriting' },
-            { id: 'ollama',      label: 'Ollama (Mac Studio)',          sub: 'Mac Studio gemma4:26b — only via npm run ocr' },
+            { id: 'ollama',      label: 'Ollama (Mac Studio)',          sub: 'Mac Studio model — not on the deployed site. On the MacBook Air run `npm run ocr` (needs Tailscale on), then open http://localhost:8001/imageNotes.html' },
             { id: 'openai',      label: 'OpenAI gpt-4o-mini',    sub: 'paid' },
         ];
         const GEMINI_IDS = { 'gemini-25-lite': 'gemini-2.5-flash-lite', 'gemini-31-lite': 'gemini-3.1-flash-lite', 'gemini-lite': 'gemini-3.5-flash-lite', 'gemini-flash': 'gemini-3.8-flash' };
@@ -1591,6 +1584,20 @@
         });
         colRefresh();
 
+        // Append whatever is on the clipboard as a new entry. Works from the
+        // toolbar (modal closed) or from inside the modal.
+        async function colPasteClipboard(btnId) {
+            let text = '';
+            try { text = (await navigator.clipboard.readText()).trim(); }
+            catch (e) { colFlash(btnId, 'Clipboard blocked — paste into the box'); return; }
+            if (!text) { colFlash(btnId, 'Clipboard empty'); return; }
+            const arr = colAdd(text);
+            if (colOverlay.style.display === 'flex') colTextEl.value = colJoin(arr);
+            colFlash(btnId, 'Added ✓ (' + arr.length + ')');
+        }
+        document.getElementById('colPasteBtn').addEventListener('click', () => colPasteClipboard('colPasteBtn'));
+        document.getElementById('colModalPasteBtn').addEventListener('click', () => colPasteClipboard('colModalPasteBtn'));
+
         // Every OCR ends here: store the text in the collection, THEN clear the
         // source it came from (canvas strokes or the loaded image). Returns the
         // new entry count. Failed/empty OCRs never reach this, so nothing is lost.
@@ -1606,34 +1613,6 @@
             return arr;
         }
         const colSummary = (arr) => '📥 Collected ' + arr.length + ' · ' + arr.reduce((n, t) => n + t.length, 0) + ' chars';
-
-        // Toolbar "Save": pick source → crop → OCR → add to collection → clear.
-        async function gnSaveViaOcr(btn) {
-            let source = await pickOcrSource();
-            if (!source) return;
-            const mode = source === 'image-csv' ? 'chinese-csv' : undefined;
-            if (mode) source = 'image';
-            const cropped = source === 'image' ? cropRefImageForOcr() : cropCanvasForOcr();
-            if (!cropped) return;
-
-            const accessCode = getOrPromptAccessCode();
-            if (!accessCode) return;
-
-            const restoreLabel = btn.textContent;
-            btn.disabled = true;
-            gnSetStatus('Extracting text…');
-            try {
-                const text = await ocrExtractText(cropped.base64, false, accessCode, mode);
-                if (!text) { gnSetStatus('No text found in the ' + (source === 'image' ? 'image' : 'drawing')); return; }
-                gnSetStatus(colSummary(ocrCollectAndClear(text, source)));
-                btn.textContent = 'Collected ✓';
-                setTimeout(() => { btn.textContent = restoreLabel; }, 1800);
-            } catch (e) {
-                gnSetStatus('❌ ' + e.message);   // nothing cleared; just try again
-            } finally {
-                btn.disabled = false;
-            }
-        }
     </script>
 </body>
 </html>
