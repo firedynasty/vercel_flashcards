@@ -196,6 +196,7 @@
         <button class="ml-2 px-2 py-0.5 rounded focus:outline-none text-xs font-semibold bg-sky-600 text-white hover:bg-sky-700" id="colPasteBtn" title="Add whatever is on your clipboard to the collection as a new entry">+ 📋</button>
         <button class="ml-2 px-2 py-0.5 rounded focus:outline-none text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700" id="ocrChinBtn" title="Extract text (Chinese) — asks canvas or image if one is loaded">中文</button>
         <button class="ml-2 px-2 py-0.5 rounded focus:outline-none text-xs font-semibold bg-slate-600 text-white hover:bg-slate-700" id="ocrModelBtn" title="Choose the OCR model">Model: Auto</button>
+        <button class="ml-2 px-2 py-0.5 rounded focus:outline-none text-xs font-semibold bg-slate-500 text-white hover:bg-slate-600" id="hintBtn" title="How to use this page: collect text, copy + clear, run OCR through the Mac Studio">?</button>
         <button style="display:none;" class="ml-2 px-2 py-0.5 rounded focus:outline-none text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700" id="txtNotesBtn" title="Open text notes (synced to Dropbox)">Notes</button>
         <button class="hidden ml-2 px-2 py-0.5 rounded focus:outline-none text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700" id="gnSignInBtn" title="Sign in with Google">G Sign In</button>
         <button class="hidden ml-2 px-2 py-0.5 rounded focus:outline-none text-xs font-semibold bg-indigo-500 text-white hover:bg-indigo-600 disabled:opacity-50" id="gnRecentBtn" disabled title="Pick a recent Google Doc">Recent ▾</button>
@@ -229,6 +230,43 @@
         <div style="display:flex; gap:8px;">
           <button id="colClearBtn" style="flex:1; padding:10px 0; font-size:14px; border:none; border-radius:8px; background:#dc2626; color:white; cursor:pointer; font-weight:600;">Clear</button>
         </div>
+      </div>
+    </div>
+
+    <!-- Hint: use case + Mac Studio setup -->
+    <div id="hintOverlay" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.72); z-index:340; align-items:flex-start; justify-content:center; padding:16px; overflow-y:auto;">
+      <div style="background:#1e293b; border-radius:16px; width:100%; max-width:560px; padding:16px; display:flex; flex-direction:column; gap:12px; color:#e2e8f0; font-size:14px; line-height:1.55;">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <span style="color:#a8d8ea; font-weight:700; font-size:1rem;">How to use this</span>
+          <button id="hintCloseBtn" style="background:none; border:none; color:#94a3b8; font-size:1.25rem; cursor:pointer; padding:4px 8px;" title="Close">✕</button>
+        </div>
+
+        <div>
+          <div style="color:#fbbf24; font-weight:700;">1. Collect, then copy + clear</div>
+          <div>Build one pile of text from many sources, then take it all out in one go.</div>
+          <ul style="margin:6px 0 0 18px; padding:0; list-style:disc;">
+            <li><b>OCR</b> / <b>中文</b> — read your handwriting or a loaded image; the text is added to the pile.</li>
+            <li><b>+ 📋</b> — copy something anywhere, tap this to add the clipboard as a new entry. Repeat as often as you like.</li>
+            <li><b>Collected (N)</b> — open the pile. You can edit it; entries are split by a line with only <code>---</code>.</li>
+            <li><b>Copy + clear</b> — copies everything to the clipboard and empties the pile. It only clears if the copy worked.</li>
+          </ul>
+          <div style="color:#94a3b8; font-size:12px; margin-top:4px;">The pile lives in this browser (localStorage), so it survives a refresh but is per device.</div>
+        </div>
+
+        <div>
+          <div style="color:#fbbf24; font-weight:700;">2. OCR through the Mac Studio (free, Ollama)</div>
+          <div>The deployed site can't reach the Studio, so run the local server:</div>
+          <ol style="margin:6px 0 0 18px; padding:0; list-style:decimal;">
+            <li>Turn <b>Tailscale</b> on (so this machine can see the Studio).</li>
+            <li>In the <code>vercel_flashcards</code> folder run <code style="background:#0f172a; padding:2px 6px; border-radius:4px;">npm run ocr</code>.</li>
+            <li>Open <code>http://localhost:8001/imageNotes.html</code>. On an iPad or phone, use this computer's address that the terminal prints, on the same wifi.</li>
+            <li>Tap <b>Model</b> and choose <b>Ollama (Mac Studio)</b>.</li>
+          </ol>
+          <div style="color:#94a3b8; font-size:12px; margin-top:4px;">The server calls the Studio (default <code>http://Stanleys-Mac-Studio.local:11434</code>) with gemma4:26b, falling back to gemma3:27b. It reads <code>ACCESS_CODE</code> and the API keys from <code>.env.local</code>. The access code you type here must match it.</div>
+        </div>
+
+        <div style="color:#94a3b8; font-size:12px;">Not on the local server? Pick a Gemini or OpenAI model instead — they work on the deployed site.</div>
+        <button id="hintDoneBtn" style="padding:10px 0; font-size:14px; border:none; border-radius:8px; background:#334155; color:#e2e8f0; cursor:pointer; font-weight:600;">Got it</button>
       </div>
     </div>
 
@@ -1612,6 +1650,11 @@
             }
             return arr;
         }
+        // ── Hint modal ──
+        const hintOverlay = document.getElementById('hintOverlay');
+        document.getElementById('hintBtn').addEventListener('click', () => { hintOverlay.style.display = 'flex'; });
+        ['hintCloseBtn', 'hintDoneBtn'].forEach(id => document.getElementById(id).addEventListener('click', () => { hintOverlay.style.display = 'none'; }));
+        hintOverlay.addEventListener('click', (e) => { if (e.target === hintOverlay) hintOverlay.style.display = 'none'; });
         const colSummary = (arr) => '📥 Collected ' + arr.length + ' · ' + arr.reduce((n, t) => n + t.length, 0) + ' chars';
     </script>
 </body>
