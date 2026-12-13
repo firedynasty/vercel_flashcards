@@ -49,11 +49,18 @@
 <body>
 <div class="bar">
   <button id="dbxBtn">Dropbox</button>
-  <label>Model <input id="model" list="models" value="gpt-4.1-mini" spellcheck="false"></label>
-  <datalist id="models">
-    <option value="gpt-4.1-mini"><option value="gpt-4.1"><option value="gpt-4o-mini"><option value="gpt-4o">
-    <option value="gpt-5-mini"><option value="gpt-5"><option value="o4-mini">
-  </datalist>
+  <label>Model <select id="model">
+    <option value="studio">Mac Studio (free, whatever is loaded)</option>
+    <optgroup label="OpenAI (paid)">
+      <option value="gpt-4.1-mini">gpt-4.1-mini</option>
+      <option value="gpt-4.1">gpt-4.1</option>
+      <option value="gpt-4o-mini">gpt-4o-mini</option>
+      <option value="gpt-4o">gpt-4o</option>
+      <option value="gpt-5-mini">gpt-5-mini</option>
+      <option value="gpt-5">gpt-5</option>
+      <option value="o4-mini">o4-mini</option>
+    </optgroup>
+  </select></label>
   <label>Access code <input id="code" type="password" autocomplete="off"></label>
   <button id="gBtn">Google</button>
   <select id="recent" disabled><option value="">Recent docs…</option></select>
@@ -92,9 +99,13 @@ const PRESETS = {
 const $ = id => document.getElementById(id);
 const ls = { get(k, d) { try { return localStorage.getItem(k) ?? d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
 
-$('model').value = ls.get('tutor-model', 'gpt-4.1-mini');
+// 'studio' = Magnitude on the Mac Studio (free): no model is named, so it answers with whatever is loaded.
+// Other values are paid OpenAI models via /api/tutor.
+const STUDIO_URL = 'http://100.103.201.83:10100/inference/v1';
+$('model').value = ls.get('tutor-model-v2', 'studio');
+if (!$('model').value) $('model').value = 'studio';  // a remembered name that is no longer listed
 $('code').value = ls.get('ocr-access-code', '');  // shared with imageNotes.html
-$('model').onchange = () => ls.set('tutor-model', $('model').value.trim());
+$('model').onchange = () => ls.set('tutor-model-v2', $('model').value);
 $('code').onchange = () => ls.set('ocr-access-code', $('code').value.trim());
 // ── Prompt dropdown ──
 $('preset').value = PRESETS[ls.get('tutor-preset', '')] !== undefined ? ls.get('tutor-preset', '') : 'Tutor';
@@ -316,12 +327,53 @@ function bubble(role, text, imgUrl) {
   const t = document.createElement('span'); t.textContent = text; d.appendChild(t);
   $('chat').appendChild(d); $('chat').scrollTop = $('chat').scrollHeight; return t;
 }
+// Called straight from the browser: Vercel cannot reach the Studio, so this needs a locally served page.
+async function callStudio(key, system, messages, onText) {
+  const chat = system ? [{ role: 'system', content: system }] : [];
+  for (const m of messages) {
+    const imgs = (m.images || []).map(b => ({ type: 'image_url', image_url: { url: 'data:image/jpeg;base64,' + b } }));
+    chat.push({ role: m.role, content: imgs.length ? [{ type: 'text', text: m.text || '(see attached image)' }, ...imgs] : (m.text || '') });
+  }
+  const r = await fetch(STUDIO_URL + '/chat/completions', { method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
+    body: JSON.stringify({ stream: true, max_tokens: 8000, reasoning_effort: 'low', messages: chat }) })
+    .catch(() => { throw new Error('Cannot reach the Mac Studio. Is it awake, running Magnitude, and is Tailscale on?'); });
+  if (r.status === 401) { ls.set('studio-api-key', ''); throw new Error('The Mac Studio rejected the API key — send again to re-enter it'); }
+  if (!r.ok) throw new Error('Mac Studio error ' + r.status + ': ' + (await r.text()).slice(0, 300));
+  const reader = r.body.getReader(), dec = new TextDecoder();
+  let acc = '', buf = '', used = '';
+  for (;;) {
+    const { done, value } = await reader.read();
+    buf += done ? '\n' : dec.decode(value, { stream: true });
+    const lines = buf.split('\n'); buf = lines.pop();
+    for (const line of lines) {
+      if (!line.startsWith('data:')) continue;
+      const data = line.slice(5).trim(); if (!data || data === '[DONE]') continue;
+      const d = JSON.parse(data);
+      if (d.error) throw new Error(d.error.message || String(d.error));
+      if (d.model) used = d.model.split('/').pop().replace(/(-00001-of-\d+)?\.gguf$/, '');
+      const delta = d.choices?.[0]?.delta?.content;  // reasoning arrives separately and is not shown
+      if (delta) { acc += delta; onText(acc); }
+    }
+    if (done) break;
+  }
+  if (!acc.trim()) throw new Error('The Mac Studio returned an empty reply');
+  setStatus('Answered by ' + used);
+  return acc;
+}
 async function send(fromAuto) {
   if (busy) return;
   const text = $('note').value.trim();
   const attach = $('withImg').checked && selected && !selected.sent;
   if (!text && !attach) return;
-  if (!$('code').value) { setStatus('Enter the access code'); return; }
+  const studio = $('model').value === 'studio';
+  let key = '';
+  if (studio) {
+    if (location.protocol === 'https:') { setStatus('The Mac Studio only works when this page is opened from your computer (tools/open_vercel.py tutor)'); return; }
+    key = ls.get('studio-api-key', '') || (prompt('Mac Studio API key (run: cat ~/.magnitude-api-key)') || '').trim();
+    if (!key) { setStatus('Enter the Mac Studio API key'); return; }
+    ls.set('studio-api-key', key);
+  } else if (!$('code').value) { setStatus('Enter the access code'); return; }
   busy = true; $('sendBtn').disabled = true;
   const msg = { role: 'user', text };
   let thumb = null;
@@ -329,12 +381,16 @@ async function send(fromAuto) {
     if (attach) { msg.images = [await resizeToBase64(selected.blob)]; thumb = selected.url; selected.sent = true; }
     chatHistory.push(msg); bubble('user', text || '(photo)', thumb); $('note').value = '';
     const out = bubble('assistant', '…'); let acc = '';
-    const r = await fetch('/api/tutor', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ accessCode: $('code').value.trim(), model: $('model').value.trim(), system: fullSystem(), messages: chatHistory }) });
-    if (r.status === 401) { ls.set('ocr-access-code', ''); $('code').value = ''; }
-    if (!r.ok) { const e = await r.json().catch(() => ({})); throw new Error(e.error || ('HTTP ' + r.status)); }
-    const reader = r.body.getReader(); const dec = new TextDecoder();
-    while (true) { const { done, value } = await reader.read(); if (done) break; acc += dec.decode(value, { stream: true }); out.textContent = acc; $('chat').scrollTop = $('chat').scrollHeight; }
+    const show = t => { out.textContent = t; $('chat').scrollTop = $('chat').scrollHeight; };
+    if (studio) acc = await callStudio(key, fullSystem(), chatHistory, show);
+    else {
+      const r = await fetch('/api/tutor', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ accessCode: $('code').value.trim(), model: $('model').value, system: fullSystem(), messages: chatHistory }) });
+      if (r.status === 401) { ls.set('ocr-access-code', ''); $('code').value = ''; }
+      if (!r.ok) { const e = await r.json().catch(() => ({})); throw new Error(e.error || ('HTTP ' + r.status)); }
+      const reader = r.body.getReader(); const dec = new TextDecoder();
+      while (true) { const { done, value } = await reader.read(); if (done) break; acc += dec.decode(value, { stream: true }); show(acc); }
+    }
     chatHistory.push({ role: 'assistant', text: acc });
     // Keep payload small: only the latest user image stays attached
     for (const m of chatHistory.slice(0, -2)) delete m.images;

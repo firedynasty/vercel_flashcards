@@ -1,0 +1,36 @@
+Edit notes-chat.html in this folder. Change only the layout, so the chat gets most
+of the screen. Edit the file in place; do not rewrite the whole file.
+
+LAYOUT: two panes side by side, filling the window height. The page itself never scrolls.
+
+Pane 1 (left, the logistics):
+- Model dropdown, Studio key or access code field, and the OpenAI note.
+- Everything for material: paste box, name field, Add / Add file / Add folder,
+  size meter, item list, Clear material.
+- The item list takes the remaining height and scrolls (remove its 160px cap).
+  On a short window the whole pane scrolls.
+
+Pane 2 (right, the chat):
+- Only the conversation and the question area.
+- The conversation fills all the height above the question box and scrolls on its own.
+- Question box at the bottom, at least 80px tall, with Ask, Stop, Copy chat, New chat.
+- Message text 15px. Keep messages at most 900px wide, centred in the pane.
+
+Divider between the panes:
+- 6px wide, col-resize cursor, lighter while hovered or dragged.
+- Drag with pointer events to resize pane 1. Default 340px, minimum 260px,
+  maximum half the window. Do not select text while dragging.
+- Remember the width in localStorage 'notes-chat-pane-width'.
+
+Hide button:
+- A small button at the top left that hides or shows pane 1 and the divider,
+  so the chat uses the full width. It must stay visible when pane 1 is hidden.
+- Remember the state in localStorage 'notes-chat-pane-hidden'.
+- It replaces the old "Material" collapse button: remove that button and its code.
+  Keep the "N items loaded" text in pane 1.
+
+KEEP UNCHANGED: the dark colours, all other element ids, all other localStorage keys,
+and all the JavaScript for models, streaming, material, token limits and errors.
+This is for a desktop browser; no mobile layout is needed.
+
+When done, check that every $('...') in the script still has a matching element.
