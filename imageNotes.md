@@ -13,9 +13,11 @@ A mobile-first drawing canvas with a reference image loader, Dropbox sync, and O
 | **Dark** | Toggles the canvas background between white and dark grey. Also flips the pen color to white/black to match. |
 | **Grid** | Toggles a graph-paper grid overlay (drawn on a separate `gridCanvas` layered on top, `pointer-events: none`). Off by default. |
 | **Undo** | Removes the last stroke and replays all remaining strokes from scratch. Enabled only when there are strokes. Keyboard shortcut: `Ctrl+Z` / `Cmd+Z`. |
-| **↑ ↓** | Scroll the page up or down 600px (smooth). Useful on mobile since the canvas is 150vh tall. |
+| **↑ ↓** | Scroll the page up or down 600px (smooth). Useful on mobile since the canvas is 3 screens tall. |
 | **Stroke slider** | Range input (`min=2, max=20`). Sets `ctx.lineWidth` for the next stroke. |
-| **Notes** | Opens the Dropbox sync modal (amber). Save or load the drawing as JSON. |
+| **Dropbox** | View, edit, load and save `notes.txt`. Once connected, every collected entry is also appended to it. |
+| **→clip** | Copies all collected text to the clipboard without clearing it. |
+| **+ More space** | Below the canvas. Makes it one screen taller. |
 | **OCR** | Crops the canvas to the bounding box of drawn strokes, sends to OpenAI as a PNG, returns extracted English text. |
 | **中文** | Same as OCR but uses a Chinese-specific prompt. |
 
@@ -26,7 +28,7 @@ A mobile-first drawing canvas with a reference image loader, Dropbox sync, and O
 Two `<canvas>` elements stacked in a wrapper div:
 
 ```
-.canvas-wrapper (position: relative, height: 150svh)
+.canvas-wrapper (position: relative, height: 300svh, grows on demand)
   ├── #drawCanvas   — user strokes (pointer-events active)
   └── #gridCanvas   — grid lines (pointer-events: none, opacity: 0.35)
 ```
@@ -99,7 +101,7 @@ redrawAll();                            // replay every stroke onto a cleared ca
 
 ---
 
-## Dropbox Wiring (Notes modal)
+## Dropbox Wiring
 
 Auth uses PKCE (no client secret needed in the browser):
 
@@ -107,13 +109,18 @@ Auth uses PKCE (no client secret needed in the browser):
 1. Generate random verifier → SHA-256 → base64url challenge
 2. Open Dropbox OAuth popup with challenge + redirect_uri = current page
 3. Popup redirects back with ?code=...
-4. Exchange code + verifier for access_token via /oauth2/token
-5. Popup postMessages the token back to the opener and closes
+4. Exchange code + verifier at /oauth2/token (token_access_type=offline)
+5. Popup stores the refresh token, postMessages the access token to the opener and closes
 ```
 
-The token lives in `DBX_TOKEN` (memory only — not persisted). If the token expires (401), the button clears it and prompts re-auth.
+The refresh token is kept in `localStorage` (`imageNotes:dbxRefresh`), so sign-in is once per browser. Signing out revokes it.
 
-File path: `/flashcards/vercel/imagenotes.json`
+Text file: `/vercel/imageNotes(flashcards)/notes.txt`
+
+- New collected entries go into a queue (`imageNotes:dbxQueue`) and are appended by download + upload. The queue is retried on load and when the device is back online.
+- Writes use the file's `rev`, so an edit made elsewhere is not overwritten: appends retry, and a stale **Save** is refused.
+
+The drawing sync modal (`/vercel/imageNotes/imageBuckets<n>.json`) is still in the code, but its toolbar button is hidden.
 
 ---
 
@@ -126,7 +133,7 @@ File path: `/flashcards/vercel/imagenotes.json`
 3. Export as `canvas.toDataURL('image/png')`, strip the `data:image/png;base64,` prefix.
 4. POST to `/api/ocr` with `{ accessCode, imageBase64, chinese: true/false }`.
 
-Cropping to the bounding box keeps the image small — only the actual drawn content is sent, not 150vh of blank white canvas.
+Cropping to the bounding box keeps the image small — only the actual drawn content is sent, not screens of blank white canvas.
 
 ### Server side (`api/ocr.js`)
 

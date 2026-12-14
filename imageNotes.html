@@ -153,8 +153,8 @@
            svh keeps the height stable when the mobile URL bar hides/shows.
            Side margins leave a touch strip for scrolling while in Draw mode. */
         .canvas-wrapper {
-            height: 150vh;
-            height: 150svh;
+            height: 300vh;
+            height: 300svh;
             margin: 0 30px;
             flex-shrink: 0;
             position: relative;
@@ -191,13 +191,14 @@
         <button class="tool-btn" id="scrollDownBtn" title="Scroll down">↓</button>
         <input type="range" id="strokeSize" min="2" max="20" value="2" style="width:75px; height:24px;">
         <button style="display:none;" class="ml-2 px-2 py-0.5 rounded focus:outline-none text-xs font-semibold bg-amber-500 text-white hover:bg-amber-600" id="notesBtn" title="Open notes (synced to Dropbox)">save *</button>
+        <button class="ml-2 px-2 py-0.5 rounded focus:outline-none text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700" id="txtNotesBtn" title="View and edit notes.txt in Dropbox">Dropbox</button>
         <button class="ml-2 px-2 py-0.5 rounded focus:outline-none text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700" id="ocrBtn" title="Extract text (English) — asks canvas or image if one is loaded">OCR</button>
         <button class="ml-2 px-2 py-0.5 rounded focus:outline-none text-xs font-semibold bg-amber-600 text-white hover:bg-amber-700" id="colOpenBtn" title="Peek at, copy, or clear the collected text">Collected (0)</button>
         <button class="ml-2 px-2 py-0.5 rounded focus:outline-none text-xs font-semibold bg-sky-600 text-white hover:bg-sky-700" id="colPasteBtn" title="Add whatever is on your clipboard to the collection as a new entry">+ 📋</button>
+        <button class="ml-2 px-2 py-0.5 rounded focus:outline-none text-xs font-semibold bg-sky-700 text-white hover:bg-sky-800" id="colToClipBtn" title="Copy all collected text to the clipboard">→clip</button>
         <button class="ml-2 px-2 py-0.5 rounded focus:outline-none text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700" id="ocrChinBtn" title="Extract text (Chinese) — asks canvas or image if one is loaded">中文</button>
         <button class="ml-2 px-2 py-0.5 rounded focus:outline-none text-xs font-semibold bg-slate-600 text-white hover:bg-slate-700" id="ocrModelBtn" title="Choose the OCR model">Model: Auto</button>
         <button class="ml-2 px-2 py-0.5 rounded focus:outline-none text-xs font-semibold bg-slate-500 text-white hover:bg-slate-600" id="hintBtn" title="How to use this page: collect text, copy + clear, run OCR through the Mac Studio">?</button>
-        <button style="display:none;" class="ml-2 px-2 py-0.5 rounded focus:outline-none text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700" id="txtNotesBtn" title="Open text notes (synced to Dropbox)">Notes</button>
         <button class="hidden ml-2 px-2 py-0.5 rounded focus:outline-none text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700" id="gnSignInBtn" title="Sign in with Google">G Sign In</button>
         <button class="hidden ml-2 px-2 py-0.5 rounded focus:outline-none text-xs font-semibold bg-indigo-500 text-white hover:bg-indigo-600 disabled:opacity-50" id="gnRecentBtn" disabled title="Pick a recent Google Doc">Recent ▾</button>
         <span id="gnDocName" style="display:none; font-size:11px; color:#94a3b8; align-self:center; max-width:140px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"></span>
@@ -246,7 +247,9 @@
           <div>Build one pile of text from many sources, then take it all out in one go.</div>
           <ul style="margin:6px 0 0 18px; padding:0; list-style:disc;">
             <li><b>OCR</b> / <b>中文</b> — read your handwriting or a loaded image; the text is added to the pile.</li>
+            <li><b>Dropbox</b> — connect once; after that each new entry is also added to <code>/vercel/imageNotes(flashcards)/notes.txt</code>. Open it here, or from any device with Dropbox.</li>
             <li><b>+ 📋</b> — copy something anywhere, tap this to add the clipboard as a new entry. Repeat as often as you like.</li>
+            <li><b>→clip</b> — copy the whole pile to the clipboard in one tap. Nothing is cleared.</li>
             <li><b>Collected (N)</b> — open the pile. You can edit it; entries are split by a line with only <code>---</code>.</li>
             <li><b>Copy + clear</b> — copies everything to the clipboard and empties the pile. It only clears if the copy worked.</li>
           </ul>
@@ -318,7 +321,7 @@
     <div id="txtNotesModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.72); z-index:200; align-items:center; justify-content:center; padding:20px;">
       <div style="background:#1e293b; border-radius:16px; width:100%; max-width:480px; padding:20px; display:flex; flex-direction:column; gap:12px; max-height:95vh; overflow-y:auto;">
         <div style="display:flex; align-items:center; justify-content:space-between; flex-shrink:0;">
-          <span style="color:#a8d8ea; font-weight:700; font-size:1rem;">Notes</span>
+          <span style="color:#a8d8ea; font-weight:700; font-size:1rem; overflow-wrap:anywhere;">dropbox:vercel:imagenotes(flashcards)</span>
           <button id="txtNotesCloseBtn" style="background:none; border:none; color:#94a3b8; font-size:1.25rem; cursor:pointer; padding:4px 8px; border-radius:6px;" title="Close">✕</button>
         </div>
         <textarea id="txtNotesArea" placeholder="Write your notes here…" style="flex:1; min-height:400px; resize:vertical; background:#0f172a; color:#e2e8f0; border:1px solid #334155; border-radius:8px; padding:12px; font-size:14px; line-height:1.6; font-family:inherit; outline:none;"></textarea>
@@ -344,6 +347,7 @@
         <canvas id="drawCanvas"></canvas>
         <canvas id="gridCanvas"></canvas>
     </div>
+    <button class="tool-btn" id="moreSpaceBtn" style="margin:0 30px; min-height:48px;">+ More space</button>
 
     <input type="file" id="fileInput" accept="image/*" style="display:none">
 
@@ -415,7 +419,7 @@
         let imgURL = null;
         let strokes = [];        // completed strokes, for undo
         let currentStroke = null;
-        const MAX_HISTORY = 100;
+        const MAX_HISTORY = 5000;   // OCR, PNG and undo only see strokes kept here
         let cssW = 0;
         let cssH = 0;
         const GRID_STEP = 25;
@@ -430,11 +434,6 @@
             // Nothing to do if size is unchanged (setting canvas width clears it)
             if (canvas.style.width === w + 'px' && canvas.style.height === h + 'px') return;
 
-            const temp = document.createElement('canvas');
-            temp.width = canvas.width;
-            temp.height = canvas.height;
-            temp.getContext('2d').drawImage(canvas, 0, 0);
-
             const dpr = Math.min(window.devicePixelRatio || 1, 2);
             cssW = w;
             cssH = h;
@@ -448,16 +447,9 @@
             ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
             ctx.lineCap = 'round';
             ctx.lineJoin = 'round';
-            ctx.strokeStyle = isDark ? '#fff' : '#000';
-            ctx.lineWidth = strokeSizeValue;
             gridCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-            if (temp.width > 0 && temp.height > 0) {
-                ctx.save();
-                ctx.setTransform(1, 0, 0, 1, 0, 0);
-                ctx.drawImage(temp, 0, 0, canvas.width, canvas.height);
-                ctx.restore();
-            }
+            redrawAll();
 
             drawGrid();
         }
@@ -666,6 +658,12 @@
 
         resizeCanvas();
 
+        // Extend the canvas by one screen
+        document.getElementById('moreSpaceBtn').addEventListener('click', () => {
+            wrapper.style.height = (wrapper.clientHeight + window.innerHeight) + 'px';
+            resizeCanvas();
+        });
+
         // ── DROPBOX DRAWING SYNC ──
         function drawingDbxPath() {
             var n = document.getElementById('notesSlot').value || '1';
@@ -675,12 +673,14 @@
             var r = document.querySelector('input[name="saveFormat"]:checked');
             return r ? r.value : 'json';
         }
-        var DBX_TOKEN = null;
+        var DBX_TOKEN = null;            // short-lived access token
+        const DBX_REFRESH_KEY = 'imageNotes:dbxRefresh';   // kept so you only sign in once
+        function dbxConnected() { return !!(DBX_TOKEN || localStorage.getItem(DBX_REFRESH_KEY)); }
 
         function notesDbxSetAuthBtn() {
             var btn = document.getElementById('notesDbxAuthBtn');
             if (!btn) return;
-            if (DBX_TOKEN) {
+            if (dbxConnected()) {
                 btn.textContent = '● Dropbox'; btn.style.color = '#0061fe'; btn.style.borderColor = '#0061fe'; btn.title = 'Connected — click to sign out';
             } else {
                 btn.textContent = 'Dropbox'; btn.style.color = '#555'; btn.style.borderColor = '#ccc'; btn.title = 'Sign in to Dropbox';
@@ -714,7 +714,7 @@
             var c = await dbxMakeChallenge(v);
             var uri = window.location.origin + window.location.pathname;
             var authUrl = 'https://www.dropbox.com/oauth2/authorize?client_id=' + key +
-                '&response_type=code&code_challenge=' + c + '&code_challenge_method=S256&redirect_uri=' + encodeURIComponent(uri) + '&token_access_type=online';
+                '&response_type=code&code_challenge=' + c + '&code_challenge_method=S256&redirect_uri=' + encodeURIComponent(uri) + '&token_access_type=offline';
             localStorage.setItem('dbx_verifier', v);
             var popup = window.open(authUrl, 'dropbox_auth', 'width=520,height=680,scrollbars=yes,resizable=yes');
             if (!popup) {
@@ -739,30 +739,91 @@
                 var d = await r.json();
                 localStorage.removeItem('dbx_verifier'); sessionStorage.removeItem('dbx_verifier');
                 if (d.access_token) {
+                    if (d.refresh_token) localStorage.setItem(DBX_REFRESH_KEY, d.refresh_token);
                     if (window.opener && !window.opener.closed) { window.opener.postMessage({ dropboxToken: d.access_token }, window.location.origin); window.close(); return; }
                     DBX_TOKEN = d.access_token; window.history.replaceState({}, document.title, window.location.pathname);
                 } else { if (window.opener && !window.opener.closed) window.close(); }
             } catch(e) { console.error('Dropbox auth:', e); if (window.opener && !window.opener.closed) window.close(); }
         }
 
-        async function dbxDownload(path) {
-            var r = await fetch('https://content.dropboxapi.com/2/files/download', {
-                method: 'POST', headers: { Authorization: 'Bearer ' + DBX_TOKEN, 'Dropbox-API-Arg': JSON.stringify({ path: path }) }
+        // Gets a new access token from the stored refresh token when needed.
+        async function dbxEnsureToken() {
+            var refresh = localStorage.getItem(DBX_REFRESH_KEY);
+            if (DBX_TOKEN || !refresh) return;
+            var key = await dbxGetAppKey();
+            if (!key) return;
+            var r = await fetch('https://api.dropboxapi.com/oauth2/token', {
+                method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: refresh, client_id: key }).toString()
             });
-            if (r.status === 401) { DBX_TOKEN = null; notesDbxSetAuthBtn(); throw new Error('Session expired — sign in again'); }
-            if (r.status === 409) throw new Error('File not found in Dropbox');
+            var d = await r.json();
+            if (d.access_token) DBX_TOKEN = d.access_token;
+            else if (d.error === 'invalid_grant') localStorage.removeItem(DBX_REFRESH_KEY);
+        }
+
+        // Authorized request; renews an expired access token once.
+        async function dbxFetch(url, headers, body) {
+            for (var attempt = 0; attempt < 2; attempt++) {
+                await dbxEnsureToken();
+                if (!DBX_TOKEN) break;
+                var r = await fetch(url, { method: 'POST', headers: Object.assign({ Authorization: 'Bearer ' + DBX_TOKEN }, headers), body: body });
+                if (r.status !== 401) return r;
+                DBX_TOKEN = null;
+            }
+            notesDbxSetAuthBtn();
+            throw new Error('Session expired — sign in again');
+        }
+
+        async function dbxSignOut() {
+            try {
+                await dbxEnsureToken();
+                await fetch('https://api.dropboxapi.com/2/auth/token/revoke', { method: 'POST', headers: { Authorization: 'Bearer ' + DBX_TOKEN } });
+            } catch(e) {}
+            DBX_TOKEN = null;
+            localStorage.removeItem(DBX_REFRESH_KEY);
+            notesDbxSetAuthBtn();
+        }
+
+        // Returns { text, rev }. A missing file is { text: '', rev: null }.
+        async function dbxDownloadRev(path) {
+            var r = await dbxFetch('https://content.dropboxapi.com/2/files/download', { 'Dropbox-API-Arg': JSON.stringify({ path: path }) });
+            if (r.status === 409) {
+                var err = await r.json();
+                if (String(err.error_summary).indexOf('path/not_found') === 0) return { text: '', rev: null };
+                throw new Error('Download failed (' + err.error_summary + ')');
+            }
             if (!r.ok) throw new Error('Download failed (' + r.status + ')');
-            return await r.text();
+            var meta = JSON.parse(r.headers.get('dropbox-api-result') || 'null');
+            if (!meta) throw new Error('Could not read the file version');
+            return { text: await r.text(), rev: meta.rev };
+        }
+
+        async function dbxDownload(path) {
+            var file = await dbxDownloadRev(path);
+            if (file.rev === null) throw new Error('File not found in Dropbox');
+            return file.text;
+        }
+
+        async function dbxPut(arg, content) {
+            var r = await dbxFetch('https://content.dropboxapi.com/2/files/upload',
+                { 'Dropbox-API-Arg': JSON.stringify(arg), 'Content-Type': 'application/octet-stream' }, content);
+            if (!r.ok) {
+                var e = new Error('Upload failed (' + r.status + ')');
+                e.conflict = r.status === 409 && (await r.text()).indexOf('path/conflict') !== -1;
+                throw e;
+            }
+            return await r.json();
         }
 
         async function dbxUpload(path, content) {
-            var r = await fetch('https://content.dropboxapi.com/2/files/upload', {
-                method: 'POST',
-                headers: { Authorization: 'Bearer ' + DBX_TOKEN, 'Dropbox-API-Arg': JSON.stringify({ path: path, mode: { '.tag': 'overwrite' }, mute: true }), 'Content-Type': 'application/octet-stream' },
-                body: content
-            });
-            if (r.status === 401) { DBX_TOKEN = null; notesDbxSetAuthBtn(); throw new Error('Session expired — sign in again'); }
-            if (!r.ok) throw new Error('Upload failed (' + r.status + ')');
+            await dbxPut({ path: path, mode: { '.tag': 'overwrite' }, mute: true }, content);
+        }
+
+        // Writes only if the file is still at `rev` (or still absent when rev is null),
+        // so edits made elsewhere are never overwritten. Returns the new rev.
+        async function dbxUploadRev(path, content, rev) {
+            var mode = rev ? { '.tag': 'update', update: rev } : { '.tag': 'add' };
+            return (await dbxPut({ path: path, mode: mode, autorename: false, strict_conflict: true, mute: true }, content)).rev;
         }
 
         // Save format radio — update hint + Load button availability
@@ -789,16 +850,14 @@
 
         // Dropbox auth button
         document.getElementById('notesDbxAuthBtn').addEventListener('click', function() {
-            if (DBX_TOKEN) {
-                try { fetch('https://api.dropboxapi.com/2/auth/token/revoke', { method: 'POST', headers: { Authorization: 'Bearer ' + DBX_TOKEN } }); } catch(e) {}
-                DBX_TOKEN = null; notesDbxSetAuthBtn();
-            } else { dbxSignIn('notes-load'); }
+            if (dbxConnected()) { dbxSignOut(); }
+            else { dbxSignIn('notes-load'); }
         });
 
         // Load drawing from Dropbox
         document.getElementById('notesLoadBtn').addEventListener('click', async function() {
             var statusEl = document.getElementById('notesStatus');
-            if (!DBX_TOKEN) { statusEl.textContent = 'Signing in…'; await dbxSignIn('notes-load'); return; }
+            if (!dbxConnected()) { statusEl.textContent = 'Signing in…'; await dbxSignIn('notes-load'); return; }
             var btn = this; btn.disabled = true; btn.textContent = 'Loading…'; statusEl.textContent = '';
             try {
                 var text = await dbxDownload(drawingDbxPath());
@@ -823,7 +882,7 @@
         // Save drawing to Dropbox
         document.getElementById('notesSaveBtn').addEventListener('click', async function() {
             var statusEl = document.getElementById('notesStatus');
-            if (!DBX_TOKEN) { statusEl.textContent = 'Signing in…'; await dbxSignIn('notes-save'); return; }
+            if (!dbxConnected()) { statusEl.textContent = 'Signing in…'; await dbxSignIn('notes-save'); return; }
             var btn = this; btn.disabled = true; btn.textContent = 'Saving…'; statusEl.textContent = '';
             try {
                 if (selectedSaveFormat() === 'png') {
@@ -888,7 +947,7 @@
             }
         });
 
-        (async function dbxBoot() {
+        const dbxBooted = (async function dbxBoot() {
             await dbxHandleRedirect();
             notesDbxSetAuthBtn();
         })();
@@ -899,17 +958,94 @@
         const txtNotesArea = document.getElementById('txtNotesArea');
         const txtNotesStatus = document.getElementById('txtNotesStatus');
 
-        // Restore from localStorage on load
-        try { txtNotesArea.value = localStorage.getItem('imageNotesText') || ''; } catch(e) {}
-        txtNotesArea.addEventListener('input', () => {
-            try { localStorage.setItem('imageNotesText', txtNotesArea.value); } catch(e) {}
-        });
+        // The box is a local draft of the Dropbox file. `rev` is the file version it
+        // came from; `dirty` means it has edits that are not in Dropbox.
+        const TXT_KEY = 'imageNotesText', TXT_REV_KEY = 'imageNotesTextRev', TXT_DIRTY_KEY = 'imageNotesTextDirty';
+        function txtDirty() {
+            var flag = localStorage.getItem(TXT_DIRTY_KEY);
+            return flag === null ? !!txtNotesArea.value : flag === '1';
+        }
+        function txtStore(dirty, rev) {
+            localStorage.setItem(TXT_KEY, txtNotesArea.value);
+            localStorage.setItem(TXT_DIRTY_KEY, dirty ? '1' : '0');
+            if (rev === null) localStorage.removeItem(TXT_REV_KEY);
+            else if (rev !== undefined) localStorage.setItem(TXT_REV_KEY, rev);
+        }
+        try { txtNotesArea.value = localStorage.getItem(TXT_KEY) || ''; } catch(e) {}
+        txtNotesArea.addEventListener('input', () => txtStore(true));
+
+        // Every collected entry is also queued and appended to the Dropbox file.
+        // The queue survives refreshes and being offline.
+        const DBX_QUEUE_KEY = 'imageNotes:dbxQueue';
+        const dbxQueue = () => { try { return JSON.parse(localStorage.getItem(DBX_QUEUE_KEY) || '[]'); } catch (e) { return []; } };
+
+        function dbxRefreshBtn() {
+            var n = dbxQueue().length;
+            document.getElementById('txtNotesBtn').textContent = n ? 'Dropbox (' + n + ' waiting)' : dbxConnected() ? 'Dropbox ✓' : 'Dropbox';
+        }
+
+        function dbxSay(msg) {
+            txtNotesStatus.textContent = msg;
+            if (document.getElementById('ocrOverlay').style.display === 'flex') document.getElementById('ocrStatus').textContent = msg;
+        }
+
+        async function dbxFlushNow() {
+            var batch = dbxQueue();
+            if (!batch.length || !dbxConnected()) { dbxRefreshBtn(); return; }
+            var added = batch.join('\n\n') + '\n';
+            var join = (text) => text + (!text ? '' : text.endsWith('\n') ? '\n' : '\n\n') + added;
+            try {
+                for (var attempt = 1; ; attempt++) {
+                    var file = await dbxDownloadRev(NOTES_TXT_PATH);
+                    var next = join(file.text);
+                    try { var rev = await dbxUploadRev(NOTES_TXT_PATH, next, file.rev); break; }
+                    catch (e) { if (!e.conflict || attempt >= 3) throw e; }
+                }
+                localStorage.setItem(DBX_QUEUE_KEY, JSON.stringify(dbxQueue().slice(batch.length)));
+                // Keep the box in step with the file
+                if (!txtDirty()) { txtNotesArea.value = next; txtStore(false, rev); }
+                else if (localStorage.getItem(TXT_REV_KEY) === file.rev) { txtNotesArea.value = join(txtNotesArea.value); txtStore(true, rev); }
+                dbxSay('✅ Added to Dropbox notes.txt');
+            } catch (e) {
+                dbxSay('⚠️ Not in Dropbox yet, will retry: ' + e.message);
+            }
+            dbxRefreshBtn();
+        }
+
+        let dbxChain = Promise.resolve();   // one write at a time
+        function dbxFlush() { dbxChain = dbxChain.then(dbxFlushNow); return dbxChain; }
+
+        function dbxQueueAdd(text) {
+            if (!dbxConnected()) return;
+            localStorage.setItem(DBX_QUEUE_KEY, JSON.stringify(dbxQueue().concat(text)));
+            dbxRefreshBtn();
+            dbxFlush();
+        }
+
+        async function txtNotesPull() {
+            var file = await dbxDownloadRev(NOTES_TXT_PATH);
+            txtNotesArea.value = file.text;
+            txtStore(false, file.rev);
+        }
+
+        // Called when the box is opened: send anything waiting, then show the file.
+        async function txtNotesSync() {
+            if (!dbxConnected()) { txtNotesStatus.textContent = 'Connect Dropbox once; after that every OCR is added to notes.txt.'; return; }
+            await dbxFlush();
+            if (txtDirty()) { txtNotesStatus.textContent = 'Unsaved edits here. Save keeps them, Load gets the Dropbox copy.'; return; }
+            txtNotesStatus.textContent = 'Loading…';
+            try {
+                var file = await dbxDownloadRev(NOTES_TXT_PATH);
+                if (!txtDirty()) { txtNotesArea.value = file.text; txtStore(false, file.rev); }
+                txtNotesStatus.textContent = '';
+            } catch (e) { txtNotesStatus.textContent = '❌ ' + e.message; }
+        }
 
         function txtNotesSetAuthBtn() {
             var btn = document.getElementById('txtNotesDbxAuthBtn');
             var dot = document.getElementById('txtNotesDbxDot');
             if (!btn) return;
-            if (DBX_TOKEN) {
+            if (dbxConnected()) {
                 btn.style.display = 'none';
                 if (dot) dot.style.display = 'inline';
             } else {
@@ -921,6 +1057,7 @@
         document.getElementById('txtNotesBtn').addEventListener('click', () => {
             txtNotesSetAuthBtn();
             txtNotesModal.style.display = 'flex';
+            txtNotesSync();
         });
         document.getElementById('txtNotesCloseBtn').addEventListener('click', () => {
             txtNotesModal.style.display = 'none';
@@ -933,17 +1070,16 @@
             dbxSignIn('txtnotes-auth');
         });
         document.getElementById('txtNotesDbxDot').addEventListener('click', function() {
-            try { fetch('https://api.dropboxapi.com/2/auth/token/revoke', { method: 'POST', headers: { Authorization: 'Bearer ' + DBX_TOKEN } }); } catch(e) {}
-            DBX_TOKEN = null; notesDbxSetAuthBtn(); txtNotesSetAuthBtn();
+            if (!confirm('Sign out of Dropbox?')) return;
+            dbxSignOut().then(() => { txtNotesSetAuthBtn(); dbxRefreshBtn(); });
         });
 
         document.getElementById('txtNotesLoadBtn').addEventListener('click', async function() {
-            if (!DBX_TOKEN) { txtNotesStatus.textContent = 'Signing in…'; await dbxSignIn('txtnotes-load'); return; }
+            if (!dbxConnected()) { txtNotesStatus.textContent = 'Signing in…'; await dbxSignIn('txtnotes-load'); return; }
             var btn = this; btn.disabled = true; btn.textContent = 'Loading…'; txtNotesStatus.textContent = '';
             try {
-                var text = await dbxDownload(NOTES_TXT_PATH);
-                txtNotesArea.value = text;
-                try { localStorage.setItem('imageNotesText', text); } catch(e) {}
+                if (txtDirty() && !confirm('Replace your unsaved edits with the Dropbox copy?')) return;
+                await txtNotesPull();
                 txtNotesStatus.textContent = '✅ Loaded';
                 setTimeout(() => { txtNotesStatus.textContent = ''; }, 2500);
             } catch(e) { txtNotesStatus.textContent = '❌ ' + e.message; }
@@ -951,13 +1087,14 @@
         });
 
         document.getElementById('txtNotesSaveBtn').addEventListener('click', async function() {
-            if (!DBX_TOKEN) { txtNotesStatus.textContent = 'Signing in…'; await dbxSignIn('txtnotes-save'); return; }
+            if (!dbxConnected()) { txtNotesStatus.textContent = 'Signing in…'; await dbxSignIn('txtnotes-save'); return; }
             var btn = this; btn.disabled = true; btn.textContent = 'Saving…'; txtNotesStatus.textContent = '';
             try {
-                await dbxUpload(NOTES_TXT_PATH, txtNotesArea.value);
+                var rev = await dbxUploadRev(NOTES_TXT_PATH, txtNotesArea.value, localStorage.getItem(TXT_REV_KEY));
+                txtStore(false, rev);
                 txtNotesStatus.textContent = '✅ Saved ✓';
                 setTimeout(() => { txtNotesStatus.textContent = ''; }, 2500);
-            } catch(e) { txtNotesStatus.textContent = '❌ ' + e.message; }
+            } catch(e) { txtNotesStatus.textContent = e.conflict ? '❌ The file changed in Dropbox. Copy your edits, tap Load, then paste them in.' : '❌ ' + e.message; }
             finally { btn.disabled = false; btn.textContent = '↑ Save to Dropbox'; }
         });
 
@@ -970,13 +1107,13 @@
                 txtNotesArea.value = val.slice(0, start) + text + val.slice(end);
                 txtNotesArea.selectionStart = txtNotesArea.selectionEnd = start + text.length;
                 txtNotesArea.focus();
-                try { localStorage.setItem('imageNotesText', txtNotesArea.value); } catch(e) {}
+                txtStore(true);
             } catch(e) { txtNotesStatus.textContent = '❌ Clipboard read failed'; setTimeout(() => { txtNotesStatus.textContent = ''; }, 2500); }
         });
         document.getElementById('txtNotesClearBtn').addEventListener('click', () => {
             if (confirm('Clear the notes box?')) {
                 txtNotesArea.value = '';
-                try { localStorage.setItem('imageNotesText', ''); } catch(e) {}
+                txtStore(true);
             }
         });
 
@@ -992,7 +1129,9 @@
             if (event.data && event.data.dropboxToken) {
                 txtNotesSetAuthBtn();
                 var pending = sessionStorage.getItem('dbx_pending');
-                if (pending === 'txtnotes-load') { sessionStorage.removeItem('dbx_pending'); document.getElementById('txtNotesLoadBtn').click(); }
+                dbxFlush();
+                if (pending === 'txtnotes-auth') { sessionStorage.removeItem('dbx_pending'); txtNotesSync(); }
+                else if (pending === 'txtnotes-load') { sessionStorage.removeItem('dbx_pending'); document.getElementById('txtNotesLoadBtn').click(); }
                 else if (pending === 'txtnotes-save') { sessionStorage.removeItem('dbx_pending'); document.getElementById('txtNotesSaveBtn').click(); }
             }
         });
@@ -1456,11 +1595,11 @@
 
         // Downscales a base64 PNG so its long side is at most maxSide px. Smaller
         // images encode and transcribe faster with little loss on handwriting.
-        function ocrShrink(base64, maxSide) {
+        function ocrShrink(base64, maxW, maxH) {
             return new Promise((resolve) => {
                 const img = new Image();
                 img.onload = () => {
-                    const k = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
+                    const k = Math.min(1, maxW / img.naturalWidth, maxH / img.naturalHeight);
                     if (k >= 1) { resolve(base64); return; }
                     const c = document.createElement('canvas');
                     c.width = Math.round(img.naturalWidth * k);
@@ -1473,8 +1612,8 @@
             });
         }
 
-        async function ocrExtractText(base64, chinese, accessCode, mode) {
-            base64 = await ocrShrink(base64, 1400);
+        async function ocrExtractText(base64, chinese, accessCode, mode, maxHeight) {
+            base64 = await ocrShrink(base64, 1400, maxHeight);
             const choice = ocrModelChoice();
             const provider = choice.startsWith('gemini') ? 'gemini' : choice;   // auto | gemini | ollama | openai
             const resp = await fetch('/api/ocr', {
@@ -1536,7 +1675,7 @@
             resultEl.value = '';
 
             try {
-                const text = await ocrExtractText(cropped.base64, chinese, accessCode, mode);
+                const text = await ocrExtractText(cropped.base64, chinese, accessCode, mode, source === 'image' ? 1400 : 5600);
                 if (text) {
                     statusEl.textContent = colSummary(ocrCollectAndClear(text, source));
                     resultEl.value = text;
@@ -1588,7 +1727,7 @@
             document.getElementById('colInfo').textContent = arr.length + ' entries, ' + chars + ' chars';
             return arr;
         }
-        function colAdd(text) { const arr = colLoad(); arr.push(text); colSave(arr); return arr; }
+        function colAdd(text) { const arr = colLoad(); arr.push(text); colSave(arr); dbxQueueAdd(text); return arr; }
         const colOverlay = document.getElementById('colOverlay');
         const colTextEl = document.getElementById('colText');
         function colOpen() { colTextEl.value = colJoin(colRefresh()); colOverlay.style.display = 'flex'; }
@@ -1609,6 +1748,11 @@
         document.getElementById('colCopyBtn').addEventListener('click', async () => {
             const ok = await copyText(colPlain());
             colFlash('colCopyBtn', ok ? 'Copied ✓' : 'Copy failed — select the text and copy it');
+        });
+        document.getElementById('colToClipBtn').addEventListener('click', async () => {
+            const text = colPlain();
+            if (!text) { colFlash('colToClipBtn', 'Nothing yet'); return; }
+            colFlash('colToClipBtn', (await copyText(text)) ? 'Copied ✓' : 'Copy failed');
         });
         document.getElementById('colCopyClearBtn').addEventListener('click', async () => {
             const text = colPlain();
@@ -1656,6 +1800,11 @@
         ['hintCloseBtn', 'hintDoneBtn'].forEach(id => document.getElementById(id).addEventListener('click', () => { hintOverlay.style.display = 'none'; }));
         hintOverlay.addEventListener('click', (e) => { if (e.target === hintOverlay) hintOverlay.style.display = 'none'; });
         const colSummary = (arr) => '📥 Collected ' + arr.length + ' · ' + arr.reduce((n, t) => n + t.length, 0) + ' chars';
+
+        // Send anything left over, on load, on reconnect and after signing in from another tab.
+        dbxBooted.then(dbxFlush);
+        window.addEventListener('online', dbxFlush);
+        window.addEventListener('storage', (e) => { if (e.key === DBX_REFRESH_KEY) { notesDbxSetAuthBtn(); txtNotesSetAuthBtn(); dbxFlush(); } });
     </script>
 </body>
 </html>
