@@ -195,7 +195,6 @@
         <button class="ml-2 px-2 py-0.5 rounded focus:outline-none text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700" id="ocrBtn" title="Extract text (English) — asks canvas or image if one is loaded">OCR</button>
         <button class="ml-2 px-2 py-0.5 rounded focus:outline-none text-xs font-semibold bg-amber-600 text-white hover:bg-amber-700" id="colOpenBtn" title="Peek at, copy, or clear the collected text">Collected (0)</button>
         <button class="ml-2 px-2 py-0.5 rounded focus:outline-none text-xs font-semibold bg-sky-600 text-white hover:bg-sky-700" id="colPasteBtn" title="Add whatever is on your clipboard to the collection as a new entry">+ 📋</button>
-        <button class="ml-2 px-2 py-0.5 rounded focus:outline-none text-xs font-semibold bg-sky-700 text-white hover:bg-sky-800" id="colToClipBtn" title="Copy all collected text to the clipboard">→clip</button>
         <button class="ml-2 px-2 py-0.5 rounded focus:outline-none text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700" id="ocrChinBtn" title="Extract text (Chinese) — asks canvas or image if one is loaded">中文</button>
         <button class="ml-2 px-2 py-0.5 rounded focus:outline-none text-xs font-semibold bg-slate-600 text-white hover:bg-slate-700" id="ocrModelBtn" title="Choose the OCR model">Model: Auto</button>
         <button class="ml-2 px-2 py-0.5 rounded focus:outline-none text-xs font-semibold bg-slate-500 text-white hover:bg-slate-600" id="hintBtn" title="How to use this page: collect text, copy + clear, run OCR through the Mac Studio">?</button>
@@ -249,7 +248,6 @@
             <li><b>OCR</b> / <b>中文</b> — read your handwriting or a loaded image; the text is added to the pile.</li>
             <li><b>Dropbox</b> — connect once; after that each new entry is also added to <code>/vercel/imageNotes(flashcards)/notes.txt</code>. Open it here, or from any device with Dropbox.</li>
             <li><b>+ 📋</b> — copy something anywhere, tap this to add the clipboard as a new entry. Repeat as often as you like.</li>
-            <li><b>→clip</b> — copy the whole pile to the clipboard in one tap. Nothing is cleared.</li>
             <li><b>Collected (N)</b> — open the pile. You can edit it; entries are split by a line with only <code>---</code>.</li>
             <li><b>Copy + clear</b> — copies everything to the clipboard and empties the pile. It only clears if the copy worked.</li>
           </ul>
@@ -331,7 +329,10 @@
           <button id="txtNotesLoadBtn" style="flex:1; padding:10px 0; font-size:15px; border:1px solid #ccc; border-radius:8px; background:#f5f5f5; color:#333; cursor:pointer; font-weight:600;">↓ Load</button>
           <button id="txtNotesSaveBtn" style="flex:2; padding:10px 0; font-size:15px; border:none; border-radius:8px; background:rgb(217,119,6); color:white; cursor:pointer; font-weight:600;">↑ Save to Dropbox</button>
           <button id="txtNotesPasteBtn" style="padding:10px 14px; font-size:15px; border:none; border-radius:8px; background:#334155; color:#e2e8f0; cursor:pointer; font-weight:600;" title="Paste from clipboard">📋</button>
-          <button id="txtNotesClearBtn" style="padding:10px 14px; font-size:15px; border:none; border-radius:8px; background:#dc2626; color:white; cursor:pointer; font-weight:600;" title="Clear notes">✕</button>
+        </div>
+        <div style="display:flex; gap:8px; flex-shrink:0;">
+          <button id="txtNotesClipBtn" style="flex:2; padding:10px 0; font-size:15px; border:none; border-radius:8px; background:#0284c7; color:white; cursor:pointer; font-weight:600;" title="Copy the text above to the clipboard">→clip</button>
+          <button id="txtNotesClearBtn" style="flex:1; padding:10px 0; font-size:15px; border:none; border-radius:8px; background:#dc2626; color:white; cursor:pointer; font-weight:600;" title="Empty this box and notes.txt">Clear</button>
         </div>
         <div id="txtNotesStatus" style="font-size:12px; color:#94a3b8; min-height:16px; flex-shrink:0;"></div>
       </div>
@@ -1110,11 +1111,24 @@
                 txtStore(true);
             } catch(e) { txtNotesStatus.textContent = '❌ Clipboard read failed'; setTimeout(() => { txtNotesStatus.textContent = ''; }, 2500); }
         });
-        document.getElementById('txtNotesClearBtn').addEventListener('click', () => {
-            if (confirm('Clear the notes box?')) {
+        document.getElementById('txtNotesClipBtn').addEventListener('click', async () => {
+            if (!txtNotesArea.value) { colFlash('txtNotesClipBtn', 'Nothing to copy'); return; }
+            colFlash('txtNotesClipBtn', (await copyText(txtNotesArea.value)) ? 'Copied ✓' : 'Copy failed');
+        });
+        // Empties the file too, otherwise the old text comes back on the next Load.
+        document.getElementById('txtNotesClearBtn').addEventListener('click', async function() {
+            var connected = dbxConnected();
+            if (!confirm(connected ? 'Clear this box and notes.txt in Dropbox?' : 'Clear the notes box?')) return;
+            if (!connected) { txtNotesArea.value = ''; txtStore(true); return; }
+            var btn = this; btn.disabled = true; txtNotesStatus.textContent = 'Clearing…';
+            try {
+                await dbxFlush();
+                var rev = await dbxUploadRev(NOTES_TXT_PATH, '', localStorage.getItem(TXT_REV_KEY));
                 txtNotesArea.value = '';
-                txtStore(true);
-            }
+                txtStore(false, rev);
+                txtNotesStatus.textContent = '✅ Cleared';
+            } catch(e) { txtNotesStatus.textContent = e.conflict ? '❌ Not cleared: the file changed in Dropbox. Tap Load to see it, then Clear.' : '❌ ' + e.message; }
+            finally { btn.disabled = false; }
         });
 
         // Wire up pending actions from Dropbox popup for text notes
@@ -1748,11 +1762,6 @@
         document.getElementById('colCopyBtn').addEventListener('click', async () => {
             const ok = await copyText(colPlain());
             colFlash('colCopyBtn', ok ? 'Copied ✓' : 'Copy failed — select the text and copy it');
-        });
-        document.getElementById('colToClipBtn').addEventListener('click', async () => {
-            const text = colPlain();
-            if (!text) { colFlash('colToClipBtn', 'Nothing yet'); return; }
-            colFlash('colToClipBtn', (await copyText(text)) ? 'Copied ✓' : 'Copy failed');
         });
         document.getElementById('colCopyClearBtn').addEventListener('click', async () => {
             const text = colPlain();

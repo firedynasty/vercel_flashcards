@@ -15,8 +15,7 @@ A mobile-first drawing canvas with a reference image loader, Dropbox sync, and O
 | **Undo** | Removes the last stroke and replays all remaining strokes from scratch. Enabled only when there are strokes. Keyboard shortcut: `Ctrl+Z` / `Cmd+Z`. |
 | **↑ ↓** | Scroll the page up or down 600px (smooth). Useful on mobile since the canvas is 3 screens tall. |
 | **Stroke slider** | Range input (`min=2, max=20`). Sets `ctx.lineWidth` for the next stroke. |
-| **Dropbox** | View, edit, load and save `notes.txt`. Once connected, every collected entry is also appended to it. |
-| **→clip** | Copies all collected text to the clipboard without clearing it. |
+| **Dropbox** | View, edit, load and save `notes.txt`; **→clip** copies it, **Clear** empties it. Once connected, every collected entry is also appended to it. |
 | **+ More space** | Below the canvas. Makes it one screen taller. |
 | **OCR** | Crops the canvas to the bounding box of drawn strokes, sends to OpenAI as a PNG, returns extracted English text. |
 | **中文** | Same as OCR but uses a Chinese-specific prompt. |
