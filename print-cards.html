@@ -14,6 +14,7 @@
   .bar { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; padding: 10px 0; font-size: 14px; }
   .bar label { display: inline-flex; gap: 6px; align-items: center; padding: 6px 0; }
   button, .file { font: inherit; font-size: 14px; padding: 8px 14px; border: 1px solid #ccc; border-radius: 8px; background: white; cursor: pointer; }
+  select { font: inherit; font-size: 14px; padding: 4px 6px; border: 1px solid #ccc; border-radius: 6px; background: white; }
   #print { background: #1a1a1a; border-color: #1a1a1a; color: white; }
   #print:disabled { opacity: .35; cursor: default; }
   #file { display: none; }
@@ -32,16 +33,17 @@
     <label><input type="radio" name="printMode" value="single"> Single pages</label>
     <label title="Swap the two columns on the back pages, so each back lines up behind its front"><input type="checkbox" id="flip" disabled> Flip</label>
     <label><input type="checkbox" id="printTest"> Test sheet only</label>
+    <label>Rows <select id="rows"><option value="4" selected>4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option></select></label>
     <button id="print" disabled>&#128424; Print</button>
     <label class="file">Open CSV<input type="file" id="file" accept=".csv,.tsv,.txt"></label>
     <button id="clear">Clear</button>
     <span id="status"></span>
   </div>
-  <p class="hint">8 cards per US Letter sheet. Duplex: choose Two-sided, flip on long edge. Single pages: turn two-sided off, and tick Flip to swap the back columns so they line up behind the fronts. Scale 100%, margins none. Nothing is saved in the browser.</p>
+  <p class="hint"><span id="perSheetHint">8</span> cards per US Letter sheet. Duplex: choose Two-sided, flip on long edge. Single pages: turn two-sided off, and tick Flip to swap the back columns so they line up behind the fronts. Scale 100%, margins none. Nothing is saved in the browser.</p>
   <table id="preview"></table>
 </main>
 <script>
-var PRINT_PER_SHEET = 8, PRINT_COLS = 2;
+var PRINT_ROWS = 4, PRINT_COLS = 2, PRINT_PER_SHEET = PRINT_ROWS * PRINT_COLS;
 
         function escHtml(str) {
             return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
@@ -114,13 +116,38 @@ var PRINT_PER_SHEET = 8, PRINT_COLS = 2;
                 + (side === 'back' ? '<span class="tick">&#9744;</span>' : '') + '</div>';
         }
 
-        function buildPrintHtml(cards, duplex) {
+        function buildPrintHtml(cards, duplex, rows) {
+            rows = rows || PRINT_ROWS;
+            var perSheet = rows * PRINT_COLS;
+            var rowH = Math.floor((10.48 / rows) * 1000) / 1000;
+            var s = rowH / 2.62;
+            var fs = Math.pow(s, 0.6);
+            var padY = +(0.2 * s).toFixed(3);
+            var padX = +(0.22 * (0.5 + 0.5 * s)).toFixed(3);
+            var mediaPad = +(0.1 * s).toFixed(3);
+            var mediaGap = +(0.03 * s).toFixed(3);
+            var fenSidePt = rows === 4 ? 9 : Math.max(6.5, +(9 * fs).toFixed(1));
+            var fenSize = rows === 4 ? 2.2 : Math.floor(Math.min(2.2 * s, rowH - 2 * mediaPad - mediaGap - (fenSidePt * 1.35) / 72 - 0.04) * 100) / 100;
+            var qrNotePt = rows === 4 ? 10 : Math.max(6.5, +(10 * fs).toFixed(1));
+            var qrUrlPt = rows === 4 ? 7 : Math.max(5.5, +(7 * fs).toFixed(1));
+            var qrSize = rows === 4 ? 1.7 : Math.floor(Math.min(1.7 * s, rowH - 2 * mediaPad - 2 * mediaGap - ((qrNotePt + qrUrlPt) * 1.35) / 72 - 0.04) * 100) / 100;
+            var numTop = +(0.07 * s).toFixed(3);
+            var numLeft = +(0.1 * (0.5 + 0.5 * s)).toFixed(3);
+            var numPt = rows === 4 ? 9 : Math.max(6.5, +(9 * fs).toFixed(1));
+            var tickBottom = +(0.05 * s).toFixed(3);
+            var tickRight = +(0.1 * (0.5 + 0.5 * s)).toFixed(3);
+            var tickPt = rows === 4 ? 15 : Math.max(10, +(15 * fs).toFixed(1));
+            var frontLgPt = +(24 * fs).toFixed(1);
+            var frontSmPt = +(16 * fs).toFixed(1);
+            var backMdPt = +(15 * fs).toFixed(1);
+            var backSmPt = +(13 * fs).toFixed(1);
+            var backXsPt = +(11 * fs).toFixed(1);
             var sheets = '';
-            for (var i = 0; i < cards.length; i += PRINT_PER_SHEET) {
-                var chunk = cards.slice(i, i + PRINT_PER_SHEET);
-                while (chunk.length < PRINT_PER_SHEET) chunk.push(null);
+            for (var i = 0; i < cards.length; i += perSheet) {
+                var chunk = cards.slice(i, i + perSheet);
+                while (chunk.length < perSheet) chunk.push(null);
                 var front = '', back = '';
-                for (var r = 0; r < PRINT_PER_SHEET; r += PRINT_COLS) {
+                for (var r = 0; r < perSheet; r += PRINT_COLS) {
                     var row = chunk.slice(r, r + PRINT_COLS);
                     front += row.map(function(c) { return printCardHtml(c, 'front'); }).join('');
                     back += (duplex ? row.slice().reverse() : row).map(function(c) { return printCardHtml(c, 'back'); }).join('');
@@ -131,20 +158,20 @@ var PRINT_PER_SHEET = 8, PRINT_COLS = 2;
                 + '@page{size:letter portrait;margin:0}'
                 + 'html,body{margin:0;background:#fff;color:#000;font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif}'
                 + '.sheet{width:8.5in;height:10.98in;box-sizing:border-box;padding:0.25in;display:grid;'
-                + 'grid-template-columns:repeat(2,4in);grid-template-rows:repeat(4,2.62in);break-after:page;page-break-after:always;overflow:hidden}'
+                + 'grid-template-columns:repeat(' + PRINT_COLS + ',4in);grid-template-rows:repeat(' + rows + ',' + rowH + 'in);break-after:page;page-break-after:always;overflow:hidden}'
                 + '.sheet:last-child{break-after:auto;page-break-after:auto}'
-                + '.card{box-sizing:border-box;border:1px dashed #b5b5b5;padding:0.2in 0.22in;position:relative;display:flex;align-items:center;justify-content:center;text-align:center;overflow:hidden}'
+                + '.card{box-sizing:border-box;border:1px dashed #b5b5b5;padding:' + padY + 'in ' + padX + 'in;position:relative;display:flex;align-items:center;justify-content:center;text-align:center;overflow:hidden}'
                 + '.card.empty{border:none}'
-                + '.card.fen{flex-direction:column;padding:0.1in;gap:0.03in}'
-                + '.fenboard{height:2.2in;width:2.2in}.fenside{font-size:9pt;color:#555}'
-                + '.card.qr{flex-direction:column;padding:0.1in;gap:0.03in}'
-                + '.qrimg{height:1.7in;width:1.7in}.qrurl{font-size:7pt;color:#555;max-width:100%;overflow:hidden}'
-                + '.qrnote{font-size:10pt;text-align:center}'
-                + '.num{position:absolute;top:0.07in;left:0.1in;font-size:9pt;color:#888}'
-                + '.tick{position:absolute;bottom:0.05in;right:0.1in;font-size:15pt;color:#888}'
+                + '.card.fen{flex-direction:column;padding:' + mediaPad + 'in;gap:' + mediaGap + 'in}'
+                + '.fenboard{height:' + fenSize + 'in;width:' + fenSize + 'in}.fenside{font-size:' + fenSidePt + 'pt;color:#555}'
+                + '.card.qr{flex-direction:column;padding:' + mediaPad + 'in;gap:' + mediaGap + 'in}'
+                + '.qrimg{height:' + qrSize + 'in;width:' + qrSize + 'in}.qrurl{font-size:' + qrUrlPt + 'pt;color:#555;max-width:100%;overflow:hidden}'
+                + '.qrnote{font-size:' + qrNotePt + 'pt;text-align:center}'
+                + '.num{position:absolute;top:' + numTop + 'in;left:' + numLeft + 'in;font-size:' + numPt + 'pt;color:#888}'
+                + '.tick{position:absolute;bottom:' + tickBottom + 'in;right:' + tickRight + 'in;font-size:' + tickPt + 'pt;color:#888}'
                 + '.t{line-height:1.3;overflow-wrap:anywhere}'
-                + '.front.lg{font-size:24pt;font-weight:700}.front.sm{font-size:16pt;font-weight:700}'
-                + '.back.md{font-size:15pt}.back.sm{font-size:13pt}.back.xs{font-size:11pt}'
+                + '.front.lg{font-size:' + frontLgPt + 'pt;font-weight:700}.front.sm{font-size:' + frontSmPt + 'pt;font-weight:700}'
+                + '.back.md{font-size:' + backMdPt + 'pt}.back.sm{font-size:' + backSmPt + 'pt}.back.xs{font-size:' + backXsPt + 'pt}'
                 + '</style></head><body>' + sheets + '</body></html>';
         }
 
@@ -193,7 +220,15 @@ function toCards(text) {
 const $ = id => document.getElementById(id);
 let cards = [];
 
+function selectedRows() {
+  const n = parseInt($('rows').value, 10);
+  return (n >= 4 && n <= 8) ? n : 4;
+}
+
 function render() {
+  PRINT_ROWS = selectedRows();
+  PRINT_PER_SHEET = PRINT_ROWS * PRINT_COLS;
+  $('perSheetHint').textContent = PRINT_PER_SHEET;
   const result = toCards($('input').value);
   cards = result.cards;
   $('preview').textContent = '';
@@ -208,7 +243,9 @@ function render() {
 }
 
 function printCards() {
-  const list = $('printTest').checked ? cards.slice(0, PRINT_PER_SHEET) : cards;
+  const rows = selectedRows();
+  const perSheet = rows * PRINT_COLS;
+  const list = $('printTest').checked ? cards.slice(0, perSheet) : cards;
   if (!list.length) return;
   const duplex = document.querySelector('input[name="printMode"]:checked').value === 'duplex';
   const f = document.createElement('iframe');
@@ -219,11 +256,12 @@ function printCards() {
     setTimeout(() => f.remove(), 60000);
   };
   // Duplex always mirrors the backs; Flip does the same for one-sided printing
-  f.srcdoc = buildPrintHtml(list, duplex || $('flip').checked);
+  f.srcdoc = buildPrintHtml(list, duplex || $('flip').checked, rows);
   document.body.appendChild(f);
 }
 
 $('input').addEventListener('input', render);
+$('rows').addEventListener('change', render);
 // Flip only matters for single pages
 for (const radio of document.querySelectorAll('input[name="printMode"]')) {
   radio.addEventListener('change', () => {
