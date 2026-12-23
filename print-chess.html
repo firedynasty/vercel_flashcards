@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Print Chess Cards</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="chess.min.js"></script>
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f7f7f5; color: #1a1a1a; }
@@ -17,8 +18,10 @@
   button, .file { font: inherit; font-size: 14px; padding: 8px 14px; border: 1px solid #ccc; border-radius: 8px; background: white; cursor: pointer; }
   select { font: inherit; font-size: 14px; padding: 4px 6px; border: 1px solid #ccc; border-radius: 6px; background: white; }
   #print { background: #1a1a1a; border-color: #1a1a1a; color: white; }
-  #print:disabled { opacity: .35; cursor: default; }
+  #linePrint { background: #1a1a1a; border-color: #1a1a1a; color: white; }
+  #print:disabled, #linePrint:disabled { opacity: .35; cursor: default; }
   #file { display: none; }
+  #lineMsg.error { color: #c0392b; }
   .hint, #status { font-size: 13px; color: #777; }
   table { width: 100%; border-collapse: collapse; background: white; font-size: 14px; }
   td { border: 1px solid #e2e2e2; padding: 6px 10px; vertical-align: top; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -45,6 +48,14 @@
   <h2>Make a snippet one line</h2>
   <textarea id="flat" rows="5" placeholder="Paste a PGN snippet here. The line breaks are removed, ready to paste into one Google Sheets cell."></textarea>
   <div class="bar"><button id="copyFlat">Copy</button><span id="flatStatus" class="hint"></span></div>
+  <h2>Print a line</h2>
+  <textarea id="line" rows="7" placeholder="Paste a PGN or one snippet:&#10;[Variant &quot;From Position&quot;]&#10;[FEN &quot;r2q1rk1/ppp3pp/3bb3/3p4/3P2n1/3BP3/PP1N1PPP/R1BQ1RK1 w - - 0 1&quot;]&#10;&#10;1. f4 c5 2. Nf3 c4 ..."></textarea>
+  <div class="bar">
+    <label><input type="checkbox" id="lineFlip"> Black at bottom</label>
+    <button id="linePrint" disabled>&#128424; Print</button>
+    <span id="lineMsg" class="hint" role="status"></span>
+  </div>
+  <p class="hint">The move list, the starting position, then a board after each move, left to right. 8 per US Letter page, one-sided. To save a PDF, choose Save as PDF in the print dialog.</p>
 </main>
 <script>
 const PRINT_COLS = 2;
@@ -285,18 +296,117 @@ function printCards() {
   const list = $('printTest').checked ? cards.slice(0, rows * PRINT_COLS) : cards;
   if (!list.length) return;
   const duplex = document.querySelector('input[name="printMode"]:checked').value === 'duplex';
+  // Duplex always mirrors the backs; Flip does the same for one-sided printing
+  printDocument(buildPrintHtml(list, duplex || $('flip').checked, rows), doc => {
+    const tooLong = fitCards(doc);
+    $('status').textContent = statusText + (tooLong.length ? '. Card #' + tooLong.join(', #') + ' is too long to fit: use fewer rows' : '');
+  });
+}
+
+// Print through a hidden iframe; fit() adjusts the laid-out document first
+function printDocument(html, fit) {
   const f = document.createElement('iframe');
   f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
   f.onload = () => {
-    const tooLong = fitCards(f.contentDocument);
-    $('status').textContent = statusText + (tooLong.length ? '. Card #' + tooLong.join(', #') + ' is too long to fit: use fewer rows' : '');
+    fit(f.contentDocument);
     f.contentWindow.focus();
     f.contentWindow.print();
     setTimeout(() => f.remove(), 60000);
   };
-  // Duplex always mirrors the backs; Flip does the same for one-sided printing
-  f.srcdoc = buildPrintHtml(list, duplex || $('flip').checked, rows);
+  f.srcdoc = html;
   document.body.appendChild(f);
+}
+
+// ── Print a line: one snippet as boards moving left to right, one per move ──
+const LINE_PER_PAGE = 8;   // 2 x 4, the flashcard sheet
+const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+
+// {positions: [{board, label}], moves, error}: the start, then the position after each move
+function parseLine(text) {
+  const line = { positions: [], moves: '', error: '' };
+  if (!text.trim()) return line;
+  // {comments} and ;comments go before parsePgn joins the lines; header tags stay
+  const clean = text.trim().replace(/^"{3}|"{3}$/g, '').replace(NEWLINE_RE, '\n')
+    .replace(/(\[[A-Za-z0-9_]+\s+"[^"]*"\s*\])|\{[^}]*\}|;[^\n]*/g, (m, tag) => tag || ' ');
+  // No [FEN] line means an ordinary game from the starting position
+  const pgn = parsePgn(/\[FEN\s/i.test(clean) ? clean : '[FEN "' + START_FEN + '"]\n' + clean);
+  if (!pgn) { line.error = 'The [FEN "..."] line is not valid'; return line; }
+  if (typeof Chess === 'undefined') { line.error = 'The chess library (chess.min.js) did not load'; return line; }
+  const fields = pgn.fen.split(/\s+/), fen = [fields[0], 'w', '-', '-', '0', '1'];
+  for (let i = 1; i < 6 && i < fields.length; i++) fen[i] = fields[i];
+  const game = new Chess();
+  if (!game.load(fen.join(' '))) { line.error = 'The FEN is not a valid position'; return line; }
+
+  let body = pgn.moves, prev;
+  do { prev = body; body = body.replace(/\([^()]*\)/g, ' '); } while (body !== prev);   // variations
+  const tokens = body.replace(/\u2026/g, '...').replace(/\$\d+/g, ' ').replace(/\d+\s*\.+/g, ' ').split(/\s+/)
+    .map(t => t.replace(/[!?]+$/, '').replace(/^0-0-0/, 'O-O-O').replace(/^0-0/, 'O-O'))
+    .filter(t => t && !/^(\.+|1-0|0-1|1\/2-1\/2|\*|e\.p\.|N|\+-|-\+|\+\/-|-\/\+|\+\/=|=\/\+|[=\u00B1\u2213\u2A72\u2A71\u221E]+)$/.test(t));
+
+  const board = () => fenBoard(game.fen().split(' ')[0]);
+  let turn = fen[1], no = parseInt(fen[5], 10) || 1;
+  line.positions.push({ board: board(), label: 'Start \u00B7 ' + (turn === 'b' ? 'Black' : 'White') + ' to move' });
+  const played = [];
+  for (const token of tokens) {
+    const num = no + (turn === 'w' ? '. ' : '... ');
+    const move = game.move(token, { sloppy: true });
+    if (!move) {
+      line.error = 'Stopped at ' + num + token + ': illegal or unreadable. Only the boards up to '
+        + (played.length ? line.positions[line.positions.length - 1].label : 'the start') + ' will print.';
+      break;
+    }
+    line.positions.push({ board: board(), label: num + move.san });
+    played.push(turn === 'w' || !played.length ? num + move.san : move.san);
+    if (turn === 'b') no++;
+    turn = turn === 'w' ? 'b' : 'w';
+  }
+  line.moves = played.join(' ');
+  return line;
+}
+
+// The first cell lists the moves; the rest are boards
+function buildLineHtml(line, blackBottom) {
+  const cells = ['<div class="card" data-n="moves"><div class="fit">' + (escHtml(line.moves) || 'Start position') + '</div></div>']
+    .concat(line.positions.map(p => {
+      // Rotating half a turn keeps the square colours right
+      const board = blackBottom ? p.board.slice().reverse().map(r => r.slice().reverse()) : p.board;
+      return '<div class="card">' + boardSvg(board) + '<div class="label">' + escHtml(p.label) + '</div></div>';
+    }));
+  let sheets = '';
+  for (let i = 0; i < cells.length; i += LINE_PER_PAGE) {
+    sheets += '<div class="sheet">' + cells.slice(i, i + LINE_PER_PAGE).join('') + '</div>';
+  }
+  return '<!doctype html><html><head><meta charset="utf-8"><title>Chess line</title><style>'
+    + '@page{size:letter portrait;margin:0}'
+    + 'html,body{margin:0;background:#fff;color:#000;font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif}'
+    + '.sheet{width:8.5in;height:10.98in;box-sizing:border-box;padding:0.25in;display:grid;'
+    + 'grid-template-columns:repeat(2,4in);grid-template-rows:repeat(4,2.62in);break-after:page;page-break-after:always;overflow:hidden}'
+    + '.sheet:last-child{break-after:auto;page-break-after:auto}'
+    + '.card{box-sizing:border-box;border:1px dashed #b5b5b5;padding:0.1in;gap:0.03in;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;overflow:hidden;min-width:0;min-height:0}'
+    + '.card>*{flex:none}'
+    + '.fenboard{width:2.2in;height:2.2in}'
+    + '.label{font-size:10pt;font-weight:700}'
+    + '.fit{max-width:100%;text-align:left;font-size:13pt;line-height:1.4;overflow-wrap:anywhere}'
+    + '</style></head><body>' + sheets + '</body></html>';
+}
+
+let line = parseLine(''), lineStatus = '';
+
+function renderLine() {
+  line = parseLine($('line').value);
+  const count = line.positions.length, pages = Math.ceil((count + 1) / LINE_PER_PAGE);
+  lineStatus = line.error || (count ? count + ' board(s), ' + pages + ' page(s)' : '');
+  $('lineMsg').textContent = lineStatus;
+  $('lineMsg').classList.toggle('error', !!line.error);
+  $('linePrint').disabled = !count;
+}
+
+function printLine() {
+  if (!line.positions.length) return;
+  printDocument(buildLineHtml(line, $('lineFlip').checked), doc => {
+    const tooLong = fitCards(doc).length;
+    $('lineMsg').textContent = lineStatus + (tooLong ? '. The move list is too long to fit in its cell' : '');
+  });
 }
 
 $('input').addEventListener('input', render);
@@ -338,8 +448,11 @@ $('copyFlat').addEventListener('click', async () => {
     $('flatStatus').textContent = 'Could not copy: the text is selected, copy it by hand';
   }
 });
+$('line').addEventListener('input', renderLine);
+$('linePrint').addEventListener('click', printLine);
 $('flip').disabled = document.querySelector('input[name="printMode"]:checked').value === 'duplex';
 render();
+renderLine();
 </script>
 </body>
 </html>
