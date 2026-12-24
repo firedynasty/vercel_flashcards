@@ -147,8 +147,9 @@ var PRINT_ROWS = 4, PRINT_COLS = 2, PRINT_PER_SHEET = PRINT_ROWS * PRINT_COLS;
                 var chunk = cards.slice(i, i + perSheet);
                 while (chunk.length < perSheet) chunk.push(null);
                 var front = '', back = '';
-                for (var r = 0; r < perSheet; r += PRINT_COLS) {
-                    var row = chunk.slice(r, r + PRINT_COLS);
+                // The grid fills row by row, but the cards run down the left column, then the right
+                for (var r = 0; r < rows; r++) {
+                    var row = [chunk[r], chunk[r + rows]];
                     front += row.map(function(c) { return printCardHtml(c, 'front'); }).join('');
                     back += (duplex ? row.slice().reverse() : row).map(function(c) { return printCardHtml(c, 'back'); }).join('');
                 }

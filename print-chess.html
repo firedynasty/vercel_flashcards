@@ -55,7 +55,7 @@
     <button id="linePrint" disabled>&#128424; Print</button>
     <span id="lineMsg" class="hint" role="status"></span>
   </div>
-  <p class="hint">The move list, the starting position, then a board after each move, left to right. 8 per US Letter page, one-sided. To save a PDF, choose Save as PDF in the print dialog.</p>
+  <p class="hint">The move list, the starting position, then a board after each move, down the left column, then the right. 8 per US Letter page, one-sided. To save a PDF, choose Save as PDF in the print dialog.</p>
 </main>
 <script>
 const PRINT_COLS = 2;
@@ -200,8 +200,9 @@ function buildPrintHtml(cards, mirror, rows) {
     const chunk = cards.slice(i, i + perSheet);
     while (chunk.length < perSheet) chunk.push(null);
     let front = '', back = '';
-    for (let r = 0; r < perSheet; r += PRINT_COLS) {
-      const row = chunk.slice(r, r + PRINT_COLS);
+    // The grid fills row by row, but the cards run down the left column, then the right
+    for (let r = 0; r < rows; r++) {
+      const row = [chunk[r], chunk[r + rows]];
       front += row.map(c => printCardHtml(c, 'front')).join('');
       back += (mirror ? row.slice().reverse() : row).map(c => printCardHtml(c, 'back')).join('');
     }
@@ -317,7 +318,7 @@ function printDocument(html, fit) {
   document.body.appendChild(f);
 }
 
-// ── Print a line: one snippet as boards moving left to right, one per move ──
+// ── Print a line: one snippet as boards running down each column, one per move ──
 const LINE_PER_PAGE = 8;   // 2 x 4, the flashcard sheet
 const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 
@@ -374,7 +375,11 @@ function buildLineHtml(line, blackBottom) {
     }));
   let sheets = '';
   for (let i = 0; i < cells.length; i += LINE_PER_PAGE) {
-    sheets += '<div class="sheet">' + cells.slice(i, i + LINE_PER_PAGE).join('') + '</div>';
+    // Down the left column, then the right
+    const page = cells.slice(i, i + LINE_PER_PAGE), half = LINE_PER_PAGE / 2;
+    let grid = '';
+    for (let r = 0; r < half; r++) grid += (page[r] || '<div></div>') + (page[r + half] || '<div></div>');
+    sheets += '<div class="sheet">' + grid + '</div>';
   }
   return '<!doctype html><html><head><meta charset="utf-8"><title>Chess line</title><style>'
     + '@page{size:letter portrait;margin:0}'

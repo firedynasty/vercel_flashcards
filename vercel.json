@@ -71,6 +71,8 @@
     { "source": "/print-cards", "destination": "/print-cards.html" },
     { "source": "/print-chess.html", "destination": "/print-chess.html" },
     { "source": "/print-chess", "destination": "/print-chess.html" },
+    { "source": "/print-scripture.html", "destination": "/print-scripture.html" },
+    { "source": "/print-scripture", "destination": "/print-scripture.html" },
     { "source": "/(.*)", "destination": "/flashcards.html" }
   ]
 }

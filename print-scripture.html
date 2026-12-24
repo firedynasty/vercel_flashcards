@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Print Scripture Cards</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f7f7f5; color: #1a1a1a; }
+  main { max-width: 860px; margin: 0 auto; padding: 12px 14px 60px; }
+  h1 { font-size: 20px; margin: 4px 0 10px; }
+  textarea { width: 100%; font: 14px/1.5 -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; padding: 10px; border: 1px solid #ccc; border-radius: 8px; resize: vertical; }
+  .bar { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; padding: 10px 0; font-size: 14px; }
+  .bar label { display: inline-flex; gap: 6px; align-items: center; padding: 6px 0; }
+  button, .file { font: inherit; font-size: 14px; padding: 8px 14px; border: 1px solid #ccc; border-radius: 8px; background: white; cursor: pointer; }
+  select { font: inherit; font-size: 14px; padding: 4px 6px; border: 1px solid #ccc; border-radius: 6px; background: white; }
+  #print { background: #1a1a1a; border-color: #1a1a1a; color: white; }
+  #print:disabled { opacity: .35; cursor: default; }
+  #file { display: none; }
+  .hint, #status { font-size: 13px; color: #777; }
+  table { width: 100%; table-layout: fixed; border-collapse: collapse; background: white; font-size: 14px; }
+  td { border: 1px solid #e2e2e2; padding: 6px 8px; vertical-align: top; white-space: pre-wrap; overflow-wrap: anywhere; }
+  td:first-child { width: 36px; color: #999; }
+  td:nth-child(2) { width: 38%; }
+  .ref { display: block; font-size: 11px; color: #999; }
+  .lead { color: #888; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Print Scripture Cards</h1>
+  <textarea id="input" rows="10" autocomplete="off" placeholder="Paste scripture here. Verse numbers, references and footnote marks like [a] are taken out of the card text."></textarea>
+  <div class="bar">
+    <label><input type="radio" name="printMode" value="duplex" checked> Duplex</label>
+    <label><input type="radio" name="printMode" value="single"> Single pages</label>
+    <label title="Swap the two columns on the back pages, so each back lines up behind its front"><input type="checkbox" id="flip" disabled> Flip</label>
+    <label><input type="checkbox" id="printTest"> Test sheet only</label>
+    <label>Rows <select id="rows"><option value="4" selected>4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option></select></label>
+    <button id="print" disabled>&#128424; Print</button>
+    <label class="file">Open file<input type="file" id="file" accept=".txt,.md,text/plain"></label>
+    <button id="clear">Clear</button>
+    <span id="status" role="status"></span>
+  </div>
+  <p class="hint">One card per sentence (ends at . ! ? or ;). Front: the opening phrase. Back: the whole text, opening phrase in gray. <span id="perSheetHint">8</span> cards per US Letter sheet. Duplex: choose Two-sided, flip on long edge. Single pages: turn two-sided off, and tick Flip to swap the back columns so they line up behind the fronts. Scale 100%, margins none. Nothing is saved in the browser.</p>
+  <table id="preview"></table>
+</main>
+<script>
+const PRINT_COLS = 2;
+
+function escHtml(str) {
+  return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ---------- Text to cards ----------
+
+const BOOKS = 'Genesis|Gen|Exodus|Exod|Ex|Leviticus|Lev|Numbers|Num|Deuteronomy|Deut|Joshua|Josh|Judges|Judg|Ruth|Samuel|Sam|Kings|Kgs|Chronicles|Chron|Chr|Ezra|Nehemiah|Neh|Esther|Esth|Job|Psalms|Psalm|Psa|Ps|Proverbs|Prov|Ecclesiastes|Eccl|Song of Solomon|Song of Songs|Isaiah|Isa|Jeremiah|Jer|Lamentations|Lam|Ezekiel|Ezek|Daniel|Dan|Hosea|Hos|Joel|Amos|Obadiah|Obad|Jonah|Micah|Mic|Nahum|Nah|Habakkuk|Hab|Zephaniah|Zeph|Haggai|Hag|Zechariah|Zech|Malachi|Mal|Matthew|Matt|Mt|Mark|Mk|Luke|Lk|John|Jn|Acts|Romans|Rom|Corinthians|Cor|Galatians|Gal|Ephesians|Eph|Philippians|Phil|Colossians|Col|Thessalonians|Thess|Timothy|Tim|Titus|Philemon|Phlm|Hebrews|Heb|James|Jas|Peter|Pet|Jude|Revelation|Rev';
+const BOOK = '(?:(?:[123]|I{1,3})\\s?)?(?:' + BOOKS + ')\\.?';
+const VERSION = '(?:,?\\s*\\(?(?:NKJV|KJV|NIV|ESV|NASB|NLT|CSB|HCSB|NRSV|RSV|AMP|MSG|NET|ASV|WEB)\\)?)?';
+const REF = BOOK + '\\s*\\d{1,3}[:：]\\d{1,3}(?:\\s?[-–—]\\s?\\d{1,3}(?:[:：]\\d{1,3})?)?(?:,\\s?\\d{1,3}(?![:\\d]))*' + VERSION;
+// A line that is nothing but a reference (the verse part is optional: "Psalm 37")
+const REF_LINE = new RegExp('^[\\s(\\[—–-]*(' + REF + '|' + BOOK + '\\s+\\d{1,3}' + VERSION + '|[\\u4e00-\\u9fff]{1,8}\\s*\\d{1,3}[:：]\\d{1,3}(?:[-–]\\d{1,3})?)[\\s)\\]]*$');
+// At the start of a line, before the text: "John 3:16 For God ..."
+const REF_START = new RegExp('^\\s*(' + REF + ')\\s*[-–—:]?\\s+(?=["“‘\'\\d¹²³⁰-⁹A-Z])');
+// At the end of a line: in brackets, after a dash, or after the last sentence
+const REF_END = new RegExp('(?:\\s*[(\\[](' + REF + ')[)\\]]|\\s*[—–]\\s*(' + REF + ')|(?<=[.!?;]["”’\']?)\\s+(' + REF + '))\\s*$');
+
+function makeRef(label) {
+  label = label.trim().replace(/[\s,]*\(?\b(NKJV|KJV|NIV|ESV|NASB|NLT|CSB|HCSB|NRSV|RSV|AMP|MSG|NET|ASV|WEB)\)?$/, '');
+  const m = label.match(/^(.*?)\s*(\d{1,3})[:：](\d{1,3})/);
+  return m ? { label, prefix: m[1] + ' ' + m[2] + ':', verse: +m[3] } : { label, prefix: '', verse: null };
+}
+
+// Takes footnote marks, verse numbers and references out of the text.
+// Returns {text, marks}: each mark says which verse or reference starts at that position.
+function cleanText(raw) {
+  const lines = raw.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n')
+    .replace(/\[(?:[a-z]|\d{1,3})\]/gi, '')      // [a] [12]
+    .replace(/(\S)\[[a-z]{2}\]/g, '$1')          // [aa], only when stuck to a word
+    .replace(/\([A-Z]{1,2}\)(?=\S)/g, '')        // (A) cross references
+    .split('\n');
+  let text = '', marks = [], prev = null;
+  let unlabeled = 0;   // start of the text that no reference covers yet
+  let covered = false; // true once a heading reference applies to what follows
+
+  const hasText = () => /\p{L}/u.test(text.slice(unlabeled));
+  const headRef = label => {
+    const ref = makeRef(label);
+    marks.push({ pos: text.length, ref });
+    prev = ref.verse === null ? null : ref.verse - 1;
+    covered = true;
+  };
+  const tailRef = label => {
+    if (covered || !hasText()) return headRef(label);
+    marks.push({ pos: unlabeled, ref: makeRef(label), tail: true });
+    unlabeled = text.length;
+    prev = null;
+  };
+
+  for (let i = 0; i < lines.length; i++) {
+    let line = lines[i];
+    if (!line.trim()) continue;
+
+    let m = line.match(REF_LINE);
+    if (m) {
+      const endsBlock = !(lines[i + 1] || '').trim() && i > 0 && lines[i - 1].trim();
+      if (endsBlock && !covered && hasText()) tailRef(m[1]); else headRef(m[1]);
+      continue;
+    }
+    m = line.match(REF_START);
+    if (m) { headRef(m[1]); line = line.slice(m[0].length); }
+    let tail = null;
+    m = line.match(REF_END);
+    if (m) { tail = m[1] || m[2] || m[3]; line = line.slice(0, m.index); }
+
+    // Verse numbers
+    let out = '', last = 0;
+    const found = [];
+    for (const n of line.matchAll(/[⁰¹²³⁴-⁹]+|\d+/g)) {
+      const before = line.slice(0, n.index), after = line.slice(n.index + n[0].length);
+      const superscript = !/^\d/.test(n[0]);
+      const value = superscript ? +[...n[0]].map(c => '⁰¹²³⁴⁵⁶⁷⁸⁹'.indexOf(c)).join('') : +n[0];
+      if (!superscript) {
+        if (n[0].length > 3 || value > 176) continue;
+        const atStart = /^\s*["“‘(]*$/.test(before);
+        const afterPunct = /[.!?;:,。！？；：，]["'”’)」』]*\s*$/.test(before) && !/\d[,.:]$/.test(before);
+        const spaced = atStart || /\s$/.test(before) || afterPunct;
+        const bookNumber = value <= 3 && /^\s*(Samuel|Kings|Chronicles|Corinthians|Thessalonians|Timothy|Peter|John)\b/.test(after);
+        const isVerse = !bookNumber && (
+          (atStart && !after.trim()) ||                                   // alone on its line
+          (spaced && /^[\u00a0\u2009\u202f]+\D/.test(after)) ||           // web copies put a no-break space after it
+          ((atStart || afterPunct) && (
+            /^\s*["“‘'(]*[A-Z](?=[a-z'’\s,])/.test(after) ||              // "16 For God", "16For God"
+            /^\s+["“‘]?[\u4e00-\u9fff]/.test(after) ||
+            (prev !== null && value === prev + 1 && /^\s/.test(after))))  // next in sequence: "17 and ..."
+        );
+        if (!isVerse) continue;
+      }
+      out += line.slice(last, n.index);
+      last = n.index + n[0].length;
+      found.push({ at: out.length, verse: value });
+      prev = value;
+    }
+    out += line.slice(last);
+
+    // Tidy the spacing, keeping each mark at the same place in the words
+    const tidy = s => s.replace(/\s+/g, ' ').replace(/^ /, '');
+    const full = tidy(out).trimEnd();
+    const base = text.length ? text.length + (full ? 1 : 0) : 0;
+    for (const f of found) marks.push({ pos: base + tidy(out.slice(0, f.at)).length, verse: f.verse });
+    if (full) text += (text ? '\n' : '') + full;
+    if (tail) tailRef(tail);
+  }
+  // At the same place, a reference comes before the verse number
+  marks.sort((a, b) => a.pos - b.pos || (b.ref ? 1 : 0) - (a.ref ? 1 : 0));
+  return { text, marks };
+}
+
+// Corner label for the card covering text[start..end)
+function cardLabel(marks, start, end) {
+  let ref = null, first = null, lastVerse = null;
+  for (const m of marks) {
+    if (m.pos >= end) break;
+    if (m.ref) {
+      if (m.pos > start) break;
+      ref = m.ref; first = lastVerse = null;
+    } else {
+      if (m.pos <= start) first = m.verse;
+      lastVerse = m.verse;
+    }
+  }
+  if (lastVerse === null) return ref ? ref.label : '';
+  if (first === null) first = lastVerse;
+  return (ref ? ref.prefix : '') + first + (lastVerse !== first ? '–' + lastVerse : '');
+}
+
+// Splits a card's text into the opening phrase and the rest
+function splitLead(s) {
+  const comma = s.match(/(?<!\d)[,，]["”’]*|[,，](?!\d)["”’]*/);
+  let cut;
+  if (comma) cut = comma.index + comma[0].length;
+  else if (s.includes('\n')) cut = s.indexOf('\n');
+  else {
+    const four = s.match(/^(?:\s*(?:[\u3400-\u9fff]|[^\s\u3400-\u9fff]+)){1,4}/);
+    cut = four ? four[0].length : s.length;
+  }
+  return [s.slice(0, cut), s.slice(cut)];
+}
+
+// [{n, label, front, rest}]; the back of a card is front + rest
+function toCards(raw) {
+  const { text, marks } = cleanText(raw);
+  const spans = [];
+  let start = 0;
+  const add = end => {
+    const piece = text.slice(start, end);
+    const from = start + piece.length - piece.trimStart().length;
+    const to = start + piece.trimEnd().length;
+    if (/[\p{L}\p{N}]/u.test(piece)) spans.push([from, to]);
+    else if (spans.length && to > from) spans[spans.length - 1][1] = to; // stray punctuation stays with the card before
+    start = end;
+  };
+  for (const m of text.matchAll(/(?:[!?;。！？；]|(?<!\d)\.|\.(?!\d))+(?:[”’)\]」』»]|["'](?![\p{L}\p{N}]))*/gu)) add(m.index + m[0].length);
+  add(text.length);
+  return spans.map(([from, to], i) => {
+    const [front, rest] = splitLead(text.slice(from, to));
+    return { n: i + 1, label: cardLabel(marks, from, to), front, rest };
+  });
+}
+
+// ---------- Printing ----------
+
+function printCardHtml(card, side) {
+  if (!card) return '<div class="card empty"></div>';
+  const body = side === 'front' ? escHtml(card.front)
+    : '<span class="lead">' + escHtml(card.front) + '</span>' + escHtml(card.rest);
+  return '<div class="card"><span class="num">#' + card.n + '</span>'
+    + (card.label ? '<span class="ref">' + escHtml(card.label) + '</span>' : '')
+    + '<div class="t ' + side + '">' + body + '</div>'
+    + (side === 'back' ? '<span class="tick">&#9744;</span>' : '') + '</div>';
+}
+
+// Largest type for each side at this many rows; fitCards shrinks from there
+function maxPt(rows) {
+  const fs = Math.pow(10.48 / rows / 2.62, 0.6);
+  return { front: +(22 * fs).toFixed(1), back: +(15 * fs).toFixed(1) };
+}
+
+function buildPrintHtml(cards, mirror, rows) {
+  const perSheet = rows * PRINT_COLS;
+  const rowH = Math.floor((10.48 / rows) * 1000) / 1000;
+  const s = rowH / 2.62;
+  const smallPt = Math.max(6.5, +(9 * Math.pow(s, 0.6)).toFixed(1));
+  const max = maxPt(rows);
+  let sheets = '';
+  for (let i = 0; i < cards.length; i += perSheet) {
+    const chunk = cards.slice(i, i + perSheet);
+    while (chunk.length < perSheet) chunk.push(null);
+    let front = '', back = '';
+    // The grid fills row by row, but the cards run down the left column, then the right
+    for (let r = 0; r < rows; r++) {
+      const row = [chunk[r], chunk[r + rows]];
+      front += row.map(c => printCardHtml(c, 'front')).join('');
+      back += (mirror ? row.slice().reverse() : row).map(c => printCardHtml(c, 'back')).join('');
+    }
+    sheets += '<div class="sheet">' + front + '</div><div class="sheet">' + back + '</div>';
+  }
+  return '<!doctype html><html><head><meta charset="utf-8"><title>Scripture Cards</title><style>'
+    + '@page{size:letter portrait;margin:0}'
+    + 'html,body{margin:0;background:#fff;color:#000;font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;-webkit-text-size-adjust:none;text-size-adjust:none;-webkit-print-color-adjust:exact;print-color-adjust:exact}'
+    + '.sheet{width:8.5in;height:10.98in;box-sizing:border-box;padding:0.25in;display:grid;'
+    + 'grid-template-columns:repeat(' + PRINT_COLS + ',4in);grid-template-rows:repeat(' + rows + ',' + rowH + 'in);break-after:page;page-break-after:always;overflow:hidden}'
+    + '.sheet:last-child{break-after:auto;page-break-after:auto}'
+    + '.card{box-sizing:border-box;min-width:0;min-height:0;border:1px dashed #b5b5b5;padding:0.2in 0.18in;position:relative;display:flex;align-items:center;overflow:hidden}'
+    + '.card.empty{border:none}'
+    + '.num,.ref,.tick{position:absolute;color:#777;line-height:1;white-space:nowrap}'
+    + '.num{top:0.05in;left:0.08in;font-size:' + smallPt + 'pt}'
+    + '.ref{top:0.05in;right:0.08in;font-size:' + smallPt + 'pt}'
+    + '.tick{bottom:0.04in;right:0.08in;font-size:' + (smallPt + 2) + 'pt}'
+    + '.t{width:100%;text-align:center;line-height:1.25;white-space:pre-wrap}'
+    + '.t.front{font-size:' + max.front + 'pt;font-weight:700}.t.back{font-size:' + max.back + 'pt}'
+    + '.lead{color:#808080}'
+    + '</style></head><body>' + sheets + '</body></html>';
+}
+
+// Shrinks each card's text until it fits, by measuring it. Returns the smallest size used, in pt.
+function fitCards(doc, rows) {
+  const max = maxPt(rows);
+  let smallest = Infinity;
+  for (const t of doc.querySelectorAll('.t')) {
+    const card = t.parentNode, style = doc.defaultView.getComputedStyle(card);
+    const room = card.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+    const fits = pt => {
+      t.style.fontSize = pt + 'pt';
+      return t.offsetHeight <= room && t.scrollWidth <= t.clientWidth;
+    };
+    const top = t.classList.contains('front') ? max.front : max.back;
+    const largest = () => {
+      if (fits(top)) return top;
+      let lo = 0.5, hi = top;
+      for (let i = 0; i < 12; i++) {
+        const mid = (lo + hi) / 2;
+        if (fits(mid)) lo = mid; else hi = mid;
+      }
+      fits(lo);
+      return lo;
+    };
+    let size = largest();
+    // A single word wider than the card: let it break instead of going tiny
+    if (size < 6) { t.style.overflowWrap = 'anywhere'; size = largest(); }
+    smallest = Math.min(smallest, size);
+  }
+  return smallest;
+}
+
+// ---------- Page ----------
+
+const $ = id => document.getElementById(id);
+let cards = [];
+
+const selectedRows = () => +$('rows').value || 4;
+const duplexOn = () => document.querySelector('input[name="printMode"]:checked').value === 'duplex';
+
+function render() {
+  const perSheet = selectedRows() * PRINT_COLS;
+  $('perSheetHint').textContent = perSheet;
+  cards = toCards($('input').value);
+  $('preview').textContent = '';
+  for (const c of cards) {
+    const tr = $('preview').insertRow();
+    tr.insertCell().textContent = c.n;
+    const front = tr.insertCell();
+    front.innerHTML = (c.label ? '<span class="ref">' + escHtml(c.label) + '</span>' : '') + escHtml(c.front);
+    tr.insertCell().innerHTML = '<span class="lead">' + escHtml(c.front) + '</span>' + escHtml(c.rest);
+  }
+  $('print').disabled = !cards.length;
+  $('status').textContent = !$('input').value.trim() ? '' :
+    cards.length + ' card(s), ' + Math.ceil(cards.length / perSheet) + ' sheet(s)';
+}
+
+function printCards() {
+  const rows = selectedRows();
+  const list = $('printTest').checked ? cards.slice(0, rows * PRINT_COLS) : cards;
+  if (!list.length) return;
+  const f = document.createElement('iframe');
+  // Off screen but with a page-sized width, so the text can be measured
+  f.style.cssText = 'position:fixed;left:-10000px;top:0;width:8.5in;height:11in;border:0;visibility:hidden';
+  f.onload = () => {
+    const smallest = fitCards(f.contentDocument, rows);
+    render();
+    if (smallest < 7) $('status').textContent += '. Some text is very small (' + smallest.toFixed(1) + 'pt): fewer rows will make it bigger.';
+    f.style.visibility = 'visible';
+    f.contentWindow.focus();
+    f.contentWindow.print();
+    setTimeout(() => f.remove(), 60000);
+  };
+  // Duplex always mirrors the backs; Flip does the same for one-sided printing
+  f.srcdoc = buildPrintHtml(list, duplexOn() || $('flip').checked, rows);
+  document.body.appendChild(f);
+}
+
+$('input').addEventListener('input', render);
+$('rows').addEventListener('change', render);
+// Flip only matters for single pages
+for (const radio of document.querySelectorAll('input[name="printMode"]')) {
+  radio.addEventListener('change', () => { $('flip').disabled = duplexOn(); });
+}
+$('print').addEventListener('click', printCards);
+$('clear').addEventListener('click', () => { $('input').value = ''; render(); });
+$('file').addEventListener('change', async e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  $('input').value = await file.text();
+  e.target.value = '';
+  render();
+});
+$('flip').disabled = duplexOn();
+render();
+</script>
+</body>
+</html>
